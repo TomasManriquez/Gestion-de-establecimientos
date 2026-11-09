@@ -1005,3 +1005,91 @@ concesión por unidad solo alcanza a quien ya la tenga. Nuevo arista `access →
   para unas pocas centenas de credenciales. Si TI no acepta la llave en el servidor, esta decisión se reabre.
 - **Mover `ssid_password` y las credenciales de impresoras a la bóveda:** se confirmaron de uso público
   (ADR-009, punto 4).
+
+---
+
+## ADR-022 · Módulo `reminders`: recordatorios de medios de verificación con entrega por documento
+
+**Estado:** 🧭 **propuesta** (2026-11-09), pendiente de aprobación. No hay código en el repo: todo lo que sigue es
+`🧭 DISEÑO` hasta que se implemente y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
+difieren.
+
+**Contexto.** Hoy las unidades entregan los medios de verificación (MdV) de sus indicadores con un sistema en
+Sheets, Apps Script y AppSheet. Falló porque un mismo enlace del correo cambiaba el estado de toda la tarea sin
+saber quién hacía clic. El código y las pruebas de la primera traducción están en `pre-reminders/` (sin versionar) y
+el catálogo viejo, ya normalizado, en `pre-reminders/seed/`. La plataforma no tiene catálogo de instrumentos,
+indicadores ni MdV, ni una unidad de equipos con los nombres que usa este proceso (`Equipo_TR` es texto libre con
+combinaciones como `PyCG - UATP`).
+
+**Decisión.**
+
+1. **Módulo `reminders` autocontenido** (`05` §1), dueño de todas sus colecciones (ADR-019), con prefijo para no
+   chocar con nombres genéricos: `reminders`, `reminder_deliveries`, `reminder_notice_log`, `reminder_holidays`,
+   `reminder_instruments`, `reminder_teams`, `reminder_indicators` (con sus MdV embebidos y un `id` propio por
+   MdV), `reminder_directory` y `reminder_groups`. **No lee `users` ni `units`** (ADR-013): de la plataforma solo
+   consume la sesión y el acceso. Los equipos son propios del módulo, no unidades.
+2. **Un indicador por recordatorio.** El recordatorio guarda: instrumento, equipos (1 o más), indicador,
+   destinatarios (`to` y `cc`, como copia), fecha límite, días antes del primer aviso, una carpeta de Drive (la
+   raíz del indicador) y `last_notice_on`. Si hace falta otro indicador, es otro recordatorio.
+3. **Entregas.** Una por `(recordatorio, MdV)`, con índice único. Campos: `status`, `observations`, `history`,
+   `directed_to` (correo o `null` = equipo completo; **solo informativo**), `submitted_by` y `updated_at`.
+4. **Quién marca.** Cualquier persona con sesión (ADR-016) cuyo correo esté entre los destinatarios guardados del
+   recordatorio. El rol de la plataforma no interviene: esas rutas declaran `require_access(None)` y la regla la
+   aplica el service con el correo recibido como valor (el service no recibe al usuario). Quien no es destinatario
+   ve que no tiene acceso. Persona sin cuenta: entra con Google y se crea sola, **si** `GOOGLE_AUTO_PROVISION` está
+   en `true` (ADR-015), decisión de despliegue que no toma este módulo. Un alias de grupo no inicia sesión, así que
+   la interfaz advierte al elegirlo; quien lo recibe marca con su correo personal si también es destinatario.
+5. **Quién gestiona.** Plataforma nueva **`recordatorios`** con roles `admin/editor/viewer`: `editor` crea y edita
+   recordatorios, aprueba, rechaza, cancela y usa «enviar ahora»; `admin` además mantiene el catálogo, los
+   feriados y el directorio; `viewer` solo lee el panel. El recordatorio tiene un estado **derivado**, nunca guardado.
+6. **Directorio y grupos de acceso rápido.** `reminder_directory` (`correo`, `nombre`, `tipo` persona o grupo) se
+   carga con un script idempotente desde un CSV `correo;nombre;tipo`; **no es `users`** y nada lo convierte en
+   permisos. Al crear un recordatorio se eligen equipos y correos (con autocompletado) y se puede guardar la selección
+   como **grupo** con nombre propio, compartido entre editores y con `created_by`. Elegir un grupo **copia** sus
+   correos al recordatorio: quitar uno del recordatorio no lo quita del grupo, y cambiar el grupo no altera
+   recordatorios ya creados. Quitar un correo de un grupo es una acción aparte.
+7. **El correo.** Uno por recordatorio y día. Para: los correos seleccionados; CC: los agregados. Asunto
+   `Instrumento - Indicador`. Cuerpo: fecha límite y la lista de MdV activos (`pending`, `rejected`; los rechazados
+   con su observación), con dos botones: carpeta de Drive y **Entregar** (`/recordatorios/{id}`, sin secreto: la
+   identidad la da el login y la acción es por documento). `mail_service.send` acepta una lista en `to` y un `cc`
+   opcional, **compatible hacia atrás** (hoy lo usan invitaciones y restablecimientos). Sigue sin haber endpoint
+   genérico de envío (ADR-012): los destinatarios salen siempre del recordatorio guardado, nunca de la petición.
+8. **Reglas que se conservan del código entregado:** máquina de estados, observaciones obligatorias al rechazar,
+   transiciones atómicas e idempotentes (el filtro lleva el estado de origen), calendario en días hábiles con
+   feriados, un aviso por día, envío manual y «hoy» en `America/Santiago`. **Cambia la deduplicación:** pasa de la
+   entrega al recordatorio, con una reserva condicional sobre `last_notice_on` antes de enviar, que se devuelve si
+   el envío falla. El rechazo avisa a **todos los destinatarios**, porque el estado es compartido (default a confirmar).
+   Dejan de regir las reglas por persona (unicidad, un correo por persona, enlace por entrega).
+9. **Job diario.** Un solo disparador, el cron del host, que invoca un comando del módulo; no hay endpoint ni
+   scheduler dentro del proceso (con dos workers correría dos veces; la reserva lo haría seguro, pero no hace falta).
+10. **Rutas** bajo `/api/v1/reminders/…` (D10, ADR-021). **Archivos extra** del módulo, `reminders_rules.py` (reglas
+    puras, probables sin mocks) y `reminders_templates.py` (presentación del correo), como excepción a las tres
+    capas, igual que `mail/` en ADR-012.
+11. **Migración.** Solo el catálogo (7 instrumentos, 10 equipos, 107 indicadores, 190 MdV), el directorio (314
+    correos, 9 de ellos alias) y los 9 feriados de 2026. **No** se migran recordatorios, entregas ni la bitácora
+    de la planilla. Los indicadores 84 a 89 no tienen MdV: se migran igual y el formulario no los ofrece hasta
+    que se les cargue uno. Los equipos (`PMG`: comités y coordinaciones incluidos) se tratan como equipos normales.
+
+**Consecuencias.**
+- **Nuevas colecciones:** las nueve de arriba. Van a `02`, al mapa de dueños de `test_BE63` y, con sus aristas, a
+  `test_BE45`. Nuevo contrato en `03` y la plataforma `recordatorios` en `04`.
+- **Plataforma `recordatorios`:** `PLATFORMS_SEED` se siembra solo con la colección vacía (ADR-009), así que no
+  llega sola a la base actual: hace falta un script que la inserte.
+- **Regla 3 de despliegue:** dependencia nueva `tzdata` (rebuild de la imagen del backend; `python:slim` puede no
+  traer zonas horarias); sin variables de entorno nuevas; cron en el host, documentado en `07`. `ensure_indexes()`
+  al arrancar (`lifespan`).
+- **Sin conexión:** el módulo **no** entra en el snapshot de la PWA (ADR-020, fase 1 inexistente).
+- **Brechas:** los cambios al recordatorio no pasan por `audit_log` (D36); el rastro es `history` de cada entrega.
+- **Tests mínimos:** transiciones y calendario puros; dos marcas simultáneas sobre un mismo MdV (gana una, contra
+  Mongo real); dos ejecuciones del job envían un correo por recordatorio; quien no es destinatario no puede marcar;
+  quitar un correo de un recordatorio no lo quita del grupo; toda ruta declara `require_access`.
+
+> ⚠️ NO VERIFICADO: cuántos destinatarios admite una sola entrega por SMTP o Gmail y cómo se comporta con los alias
+> del dominio; el soporte de `cc` en `mail_service` no existe todavía. Se comprueba con un envío real al
+> implementar.
+
+**Alternativas descartadas.** Un enlace con token HMAC por entrega: no dice quién actúa. Un correo y un estado por
+persona: el sistema viejo lo hacía y la unidad no veía el avance compartido. Vincular los correos a `units` o
+escribir `users.unit_id`: daría permisos de IAM por accidente. Catálogos fuera de la base o en un módulo
+compartido: no hay otro consumidor que los justifique. Un endpoint de «enviar a…»: sería un relay abierto
+(ADR-012).
