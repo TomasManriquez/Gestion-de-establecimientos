@@ -48,6 +48,10 @@ Los indicadores sin MdV (84 a 89) no se ofrecen hasta que se les cargue uno.
 ### 3.2 Directorio y grupos de acceso rápido
 
 - `reminder_directory` (`correo`, `nombre`, `tipo` persona|grupo). Se carga con un script idempotente; **no es `users`**.
+  El autocompletado sugiere solo `tipo=persona`: los alias no inician sesión y **no hay lista de excepciones en el código**.
+- Se puede escribir un correo que no esté en el directorio (dirección válida). Si es de un dominio permitido se agrega
+  al directorio como persona (default a confirmar); si es de otro dominio recibe el correo pero no puede marcar, y la
+  interfaz lo advierte, igual que si lo escrito coincide con un `tipo=grupo`.
 - Al crear un recordatorio se puede **guardar la selección como grupo** con nombre propio (compartido entre
   editores, con `created_by`). Elegir un grupo **copia** sus correos al recordatorio.
 - El recordatorio guarda una **copia** de sus destinatarios: quitar un correo del recordatorio no lo quita del grupo,
@@ -96,14 +100,14 @@ observación). Solo `pending` y `rejected` tienen casilla habilitada.
 
 Resueltas el 2026-11-09: `directed_to` solo informativa · dependencia del alta automática de Google para quien no
 tiene cuenta · plataforma `recordatorios` para quien gestiona · un indicador por recordatorio · grupos de acceso rápido
-creados por el usuario · DAF se queda como `DAF` · migrar solo catálogo, directorio y feriados.
+creados por el usuario · DAF se queda como `DAF` · los alias de grupo no se sugieren, sin excepciones en el código · migrar solo catálogo, directorio y feriados.
 
 **Pendientes de confirmar (el ADR usa estos defaults):**
 1. Asunto: `Instrumento - Indicador`.
 2. El correo lista solo los MdV pendientes y rechazados.
 3. El rechazo se avisa a todos los destinatarios.
 4. Un correo puede estar en varios grupos y equipos.
-5. Los alias de grupo (`tipo=grupo`) se ofrecen con una advertencia: no inician sesión.
+5. Los correos escritos a mano que no están en el directorio se agregan a él (solo de dominios permitidos).
 
 ## 6. Trabajo pendiente, en orden
 

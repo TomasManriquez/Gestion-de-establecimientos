@@ -1038,7 +1038,8 @@ combinaciones como `PyCG - UATP`).
    aplica el service con el correo recibido como valor (el service no recibe al usuario). Quien no es destinatario
    ve que no tiene acceso. Persona sin cuenta: entra con Google y se crea sola, **si** `GOOGLE_AUTO_PROVISION` está
    en `true` (ADR-015), decisión de despliegue que no toma este módulo. Un alias de grupo no inicia sesión, así que
-   la interfaz advierte al elegirlo; quien lo recibe marca con su correo personal si también es destinatario.
+   el autocompletado **no lo sugiere**: filtra por `tipo=persona`, un dato del directorio, sin lista de excepciones en
+   el código. Para marcar hace falta que el correo personal de quien lo atiende sea también destinatario.
 5. **Quién gestiona.** Plataforma nueva **`recordatorios`** con roles `admin/editor/viewer`: `editor` crea y edita
    recordatorios, aprueba, rechaza, cancela y usa «enviar ahora»; `admin` además mantiene el catálogo, los
    feriados y el directorio; `viewer` solo lee el panel. El recordatorio tiene un estado **derivado**, nunca guardado.
@@ -1048,6 +1049,10 @@ combinaciones como `PyCG - UATP`).
    como **grupo** con nombre propio, compartido entre editores y con `created_by`. Elegir un grupo **copia** sus
    correos al recordatorio: quitar uno del recordatorio no lo quita del grupo, y cambiar el grupo no altera
    recordatorios ya creados. Quitar un correo de un grupo es una acción aparte.
+   También se puede **escribir un correo que no esté en el directorio** (dirección válida): queda en el recordatorio y,
+   si es de un dominio permitido (`ALLOWED_EMAIL_DOMAINS`), se agrega al directorio como persona para sugerirlo después
+   (default a confirmar). Uno de otro dominio recibe el correo pero no puede marcar, porque el login con Google exige
+   el dominio (ADR-015); la interfaz lo advierte, igual que si el texto escrito coincide con un `tipo=grupo`.
 7. **El correo.** Cada recordatorio envía como máximo un correo por día, y solo en los días que marca su calendario
    (primer aviso, segundo aviso y ventana final); «enviar ahora» es la excepción. Para: los correos seleccionados; CC: los agregados. Asunto
    `Instrumento - Indicador`. Cuerpo: fecha límite y la lista de MdV activos (`pending`, `rejected`; los rechazados
