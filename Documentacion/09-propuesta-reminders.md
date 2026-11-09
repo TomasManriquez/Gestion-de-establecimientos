@@ -1,7 +1,7 @@
 # Brief: módulo `reminders` en Gestión de Establecimientos (v3)
 
 > Para el agente de Claude Code. Léelo completo antes de tocar código.
-> **La fuente de verdad del diseño es `06` ADR-022 (🧭 propuesta).** Si este brief y el ADR difieren, manda el ADR.
+> **La fuente de verdad del diseño es `06` ADR-022 (aceptada el 2026-11-09).** Si este brief y el ADR difieren, manda el ADR.
 > Lee también `05-guia-de-extension.md`, `06` (ADR-009, ADR-012, ADR-015, ADR-017) y `04-seguridad-y-acceso.md`.
 > Cambios de la v3 respecto de la v2 (2026-11-09): un solo indicador por recordatorio; equipos propios del módulo (no
 > `units`); grupos de acceso rápido; catálogo, directorio y feriados ya normalizados; decisiones de §5 resueltas.
@@ -102,7 +102,7 @@ Resueltas el 2026-11-09: `directed_to` solo informativa · dependencia del alta 
 tiene cuenta · plataforma `recordatorios` para quien gestiona · un indicador por recordatorio · grupos de acceso rápido
 creados por el usuario · DAF se queda como `DAF` · los alias de grupo no se sugieren, sin excepciones en el código · migrar solo catálogo, directorio y feriados.
 
-**Pendientes de confirmar (el ADR usa estos defaults):**
+**Defaults aceptados el 2026-11-09 junto con el ADR-022:**
 1. Asunto: `Instrumento - Indicador`.
 2. El correo lista solo los MdV pendientes y rechazados.
 3. El rechazo se avisa a todos los destinatarios.

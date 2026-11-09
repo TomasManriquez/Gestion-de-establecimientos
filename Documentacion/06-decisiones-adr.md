@@ -1010,8 +1010,8 @@ concesión por unidad solo alcanza a quien ya la tenga. Nuevo arista `access →
 
 ## ADR-022 · Módulo `reminders`: recordatorios de medios de verificación con entrega por documento
 
-**Estado:** 🧭 **propuesta** (2026-11-09), pendiente de aprobación. No hay código en el repo: todo lo que sigue es
-`🧭 DISEÑO` hasta que se implemente y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
+**Estado:** **aceptada** (2026-11-09). No hay código en el repo: todo lo que sigue es `🧭 DISEÑO` hasta que se
+implemente y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
 difieren.
 
 **Contexto.** Hoy las unidades entregan los medios de verificación (MdV) de sus indicadores con un sistema en
@@ -1051,7 +1051,7 @@ combinaciones como `PyCG - UATP`).
    recordatorios ya creados. Quitar un correo de un grupo es una acción aparte.
    También se puede **escribir un correo que no esté en el directorio** (dirección válida): queda en el recordatorio y,
    si es de un dominio permitido (`ALLOWED_EMAIL_DOMAINS`), se agrega al directorio como persona para sugerirlo después
-   (default a confirmar). Uno de otro dominio recibe el correo pero no puede marcar, porque el login con Google exige
+   (decisión del 2026-11-09). Uno de otro dominio recibe el correo pero no puede marcar, porque el login con Google exige
    el dominio (ADR-015); la interfaz lo advierte, igual que si el texto escrito coincide con un `tipo=grupo`.
 7. **El correo.** Cada recordatorio envía como máximo un correo por día, y solo en los días que marca su calendario
    (primer aviso, segundo aviso y ventana final); «enviar ahora» es la excepción. Para: los correos seleccionados; CC: los agregados. Asunto
@@ -1064,7 +1064,7 @@ combinaciones como `PyCG - UATP`).
    transiciones atómicas e idempotentes (el filtro lleva el estado de origen), calendario en días hábiles con
    feriados, un aviso por día, envío manual y «hoy» en `America/Santiago`. **Cambia la deduplicación:** pasa de la
    entrega al recordatorio, con una reserva condicional sobre `last_notice_on` antes de enviar, que se devuelve si
-   el envío falla. El rechazo avisa a **todos los destinatarios**, porque el estado es compartido (default a confirmar).
+   el envío falla. El rechazo avisa a **todos los destinatarios**, porque el estado es compartido (decisión del 2026-11-09).
    Dejan de regir las reglas por persona (unicidad, un correo por persona, enlace por entrega).
 9. **Job diario.** Un solo disparador, el cron del host, que invoca un comando del módulo; no hay endpoint ni
    scheduler dentro del proceso (con dos workers correría dos veces; la reserva lo haría seguro, pero no hace falta).
