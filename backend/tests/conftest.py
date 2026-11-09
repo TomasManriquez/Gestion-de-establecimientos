@@ -327,10 +327,10 @@ class Mailbox:
     def __init__(self):
         self.messages, self.fail_with = [], None
 
-    async def send(self, to, subject, html, text):
+    async def send(self, to, subject, html, text, cc=None):
         if self.fail_with is not None:
             raise self.fail_with
-        self.messages.append({"to": to, "subject": subject, "html": html, "text": text})
+        self.messages.append({"to": to, "subject": subject, "html": html, "text": text, "cc": cc})
 
     def last_token(self):
         """Token del último enlace enviado (va en el fragmento `#token=`)."""

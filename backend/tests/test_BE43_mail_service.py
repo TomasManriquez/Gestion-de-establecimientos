@@ -11,6 +11,8 @@ Verifica que:
     un mensaje multipart, en un hilo aparte y sin tocar la API de Gmail
   - cada fallo se traduce a un código estable (mail_auth_failed, mail_send_failed, mail_timeout)
   - un salto de línea en destinatario o asunto se rechaza (inyección de cabeceras)
+  - `to` acepta una dirección o una lista y `cc` es opcional (ADR-022): ambos llegan como cabeceras `To` y `Cc`,
+    sin repetidos, y un valor que no es una sola dirección se rechaza antes de enviar
   - ni el log ni la excepción contienen credenciales ni el cuerpo de la respuesta del servidor
 """
 import base64
@@ -200,9 +202,10 @@ SMTP_ENV = {
 class FakeSMTPServer:
     """Hace de `smtplib.SMTP` y de `SMTP_SSL`: registra el orden de las llamadas y puede fallar en cada paso."""
 
-    def __init__(self, connect_error=None, starttls_error=None, login_error=None, send_error=None):
+    def __init__(self, connect_error=None, starttls_error=None, login_error=None, send_error=None, refused=None):
         self.connect_error, self.starttls_error, self.login_error, self.send_error = (
             connect_error, starttls_error, login_error, send_error)
+        self.refused = refused or {}
         self.events, self.sent, self.login_thread = [], [], None
 
     def factory(self, kind):
@@ -241,6 +244,7 @@ class FakeSMTPServer:
             raise self.send_error
         self.sent.append(message)
         self.events.append(("send",))
+        return self.refused
 
     def names(self):
         return [e[0] for e in self.events]
@@ -392,3 +396,88 @@ async def test_BE43_smtp_no_secret_in_exception_or_log(monkeypatch, caplog):
                 await deliver(make_smtp(server, monkeypatch))
         assert SMTP_PASSWORD not in str(exc.value) and SMTP_PASSWORD not in repr(exc.value)
     assert SMTP_PASSWORD not in caplog.text and "abcd" not in caplog.text
+
+
+# ─── Varios destinatarios y CC (ADR-022): `to` acepta lista y `cc` es opcional, sin romper a quien envía a uno ───
+
+TEAM = ["ana.perez@slepllanquihue.cl", "carla.soto@slepllanquihue.cl"]
+COPIES = ["jefatura@slepllanquihue.cl"]
+
+
+def gmail_message(fake):
+    return email.message_from_bytes(base64.urlsafe_b64decode(json.loads(fake.sends()[0].content)["raw"]))
+
+
+@pytest.mark.asyncio
+async def test_BE43_gmail_to_list_and_cc_become_headers():
+    fake = FakeGoogle()
+    await make(fake).send(TEAM, "Recordatorio", "<p>x</p>", "x", cc=COPIES)
+    msg = gmail_message(fake)
+    assert msg["To"] == "ana.perez@slepllanquihue.cl, carla.soto@slepllanquihue.cl"
+    assert msg["Cc"] == "jefatura@slepllanquihue.cl"
+    assert msg["Bcc"] is None and len(fake.sends()) == 1       # un solo mensaje para todos
+
+
+@pytest.mark.asyncio
+async def test_BE43_a_single_string_and_no_cc_behave_as_before():
+    fake = FakeGoogle()
+    await deliver(make(fake))
+    msg = gmail_message(fake)
+    assert msg["To"] == "ana.perez@slepllanquihue.cl" and msg["Cc"] is None
+
+
+@pytest.mark.asyncio
+async def test_BE43_repeated_addresses_are_sent_once_and_cc_never_repeats_to():
+    fake = FakeGoogle()
+    await make(fake).send(["Ana.Perez@slepllanquihue.cl", "ana.perez@slepllanquihue.cl", TEAM[1]],
+                          "Recordatorio", "<p>x</p>", "x", cc=["ANA.PEREZ@slepllanquihue.cl"])
+    msg = gmail_message(fake)
+    assert msg["To"] == "Ana.Perez@slepllanquihue.cl, carla.soto@slepllanquihue.cl"
+    assert msg["Cc"] is None                                  # todo el CC ya iba en Para: no queda cabecera vacía
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("to,cc", [
+    ([], None),                                               # sin destinatarios
+    ("", None),
+    (TEAM, ["ana@slepllanquihue.cl\r\nBcc: victima@x.cl"]),  # inyección por CC
+    (["a@slepllanquihue.cl,b@x.cl"], None),                   # una cadena con dos direcciones
+    (["Ana <ana@slepllanquihue.cl>"], None),                  # nombre visible
+    (["sin-arroba"], None),
+    ([None], None),
+    (TEAM, ["b@x.cl;c@x.cl"]),
+])
+async def test_BE43_a_value_that_is_not_a_single_address_is_rejected_before_any_request(to, cc):
+    fake = FakeGoogle()
+    with pytest.raises(MailError) as exc:
+        await make(fake).send(to, "Hola", "<p>x</p>", "x", cc=cc)
+    assert exc.value.code == "invalid_message" and fake.calls == []
+
+
+@pytest.mark.asyncio
+async def test_BE43_smtp_message_carries_to_and_cc(monkeypatch):
+    server = FakeSMTPServer()
+    await make_smtp(server, monkeypatch).send(TEAM, "Recordatorio", "<p>x</p>", "x", cc=COPIES)
+    msg = server.sent[0]
+    assert msg["To"] == "ana.perez@slepllanquihue.cl, carla.soto@slepllanquihue.cl"
+    assert msg["Cc"] == "jefatura@slepllanquihue.cl" and len(server.sent) == 1
+    assert [a.addr_spec for a in msg["To"].addresses + msg["Cc"].addresses] == TEAM + COPIES
+
+
+@pytest.mark.asyncio
+async def test_BE43_smtp_logs_when_the_server_refuses_only_some_recipients(monkeypatch, caplog):
+    refused = {"carla.soto@slepllanquihue.cl": (550, b"no such user")}
+    server = FakeSMTPServer(refused=refused)
+    with caplog.at_level(logging.WARNING, logger="mail"):
+        await make_smtp(server, monkeypatch).send(TEAM, "Recordatorio", "<p>x</p>", "x")
+    assert server.sent and "rechazó 1 de los destinatarios" in caplog.text
+    assert "no such user" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_BE43_console_logs_to_and_cc(caplog):
+    service = MailService(Settings({**ENV, "MAIL_MODE": "console", "PUBLIC_BASE_URL": "http://localhost:5173"}))
+    with caplog.at_level(logging.INFO, logger="mail"):
+        await service.send(TEAM, "Recordatorio", "<p>x</p>", "x", cc=COPIES)
+    assert "to=ana.perez@slepllanquihue.cl, carla.soto@slepllanquihue.cl" in caplog.text
+    assert "cc=jefatura@slepllanquihue.cl" in caplog.text

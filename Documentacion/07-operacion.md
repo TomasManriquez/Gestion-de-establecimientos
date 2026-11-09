@@ -208,7 +208,8 @@ python -m pytest -k "INT02" -v                         # por patrón
 `test_BE<NN>` = backend unitario, `test_INT<NN>` = integración con `TestClient` (BE09 a BE50 e INT03 a INT08 son de la feature de usuarios; F4 aporta BE42 a BE50), `test_FM01` = el doble de MongoDB.
 `conftest.py` reemplaza `mail_service.send` en **todos** los tests por un buzón falso (`mailbox`), así que
 ninguna prueba envía correo; `mailbox.fail_with` simula un fallo y `mailbox.last_token()` extrae el token del
-último enlace.
+último enlace. Cada mensaje guarda `to` y `cc` tal como los recibió `send`, que acepta una lista en `to` y un `cc`
+opcional (ADR-022).
 
 > 🔸 **BRECHA (tests de sesión intermitentes en WSL2):** se observó que ~1 de cada 30 corridas de la suite
 > falla un test de sesión (`BE12`, `BE32` o un test de `BE46` que usa un token recién emitido). Se
