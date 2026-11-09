@@ -1048,7 +1048,8 @@ combinaciones como `PyCG - UATP`).
    como **grupo** con nombre propio, compartido entre editores y con `created_by`. Elegir un grupo **copia** sus
    correos al recordatorio: quitar uno del recordatorio no lo quita del grupo, y cambiar el grupo no altera
    recordatorios ya creados. Quitar un correo de un grupo es una acción aparte.
-7. **El correo.** Uno por recordatorio y día. Para: los correos seleccionados; CC: los agregados. Asunto
+7. **El correo.** Cada recordatorio envía como máximo un correo por día, y solo en los días que marca su calendario
+   (primer aviso, segundo aviso y ventana final); «enviar ahora» es la excepción. Para: los correos seleccionados; CC: los agregados. Asunto
    `Instrumento - Indicador`. Cuerpo: fecha límite y la lista de MdV activos (`pending`, `rejected`; los rechazados
    con su observación), con dos botones: carpeta de Drive y **Entregar** (`/recordatorios/{id}`, sin secreto: la
    identidad la da el login y la acción es por documento). `mail_service.send` acepta una lista en `to` y un `cc`
@@ -1081,7 +1082,7 @@ combinaciones como `PyCG - UATP`).
 - **Sin conexión:** el módulo **no** entra en el snapshot de la PWA (ADR-020, fase 1 inexistente).
 - **Brechas:** los cambios al recordatorio no pasan por `audit_log` (D36); el rastro es `history` de cada entrega.
 - **Tests mínimos:** transiciones y calendario puros; dos marcas simultáneas sobre un mismo MdV (gana una, contra
-  Mongo real); dos ejecuciones del job envían un correo por recordatorio; quien no es destinatario no puede marcar;
+  Mongo real); dos ejecuciones del job el mismo día envían un solo correo por recordatorio; quien no es destinatario no puede marcar;
   quitar un correo de un recordatorio no lo quita del grupo; toda ruta declara `require_access`.
 
 > ⚠️ NO VERIFICADO: cuántos destinatarios admite una sola entrega por SMTP o Gmail y cómo se comporta con los alias

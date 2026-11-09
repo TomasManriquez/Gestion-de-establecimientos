@@ -60,7 +60,7 @@ Una por **(recordatorio, MdV)**, índice único. Campos: `status`, `observations
 (informativo, no restringe), `submitted_by`, `updated_at`. Puede marcar cualquier persona con sesión cuyo correo esté
 entre los destinatarios guardados del recordatorio; el rol de plataforma no interviene.
 
-### 3.4 El correo (uno por recordatorio y día)
+### 3.4 El correo (como máximo uno por recordatorio y día, solo en los días del calendario)
 
 - **Para:** correos seleccionados. **CC:** los agregados. **Asunto:** `Instrumento - Indicador`.
 - **Cuerpo:** saludo, fecha límite y la lista de MdV activos (`pending`, `rejected`; los rechazados con su observación).
@@ -122,7 +122,7 @@ creados por el usuario · DAF se queda como `DAF` · migrar solo catálogo, dire
 - Un grupo guardado aparece en el siguiente recordatorio con sus correos.
 - Una persona marca un MdV: solo ese MdV cambia, y todos los destinatarios ven el cambio con fecha.
 - Alguien que no es destinatario inicia sesión y abre el enlace: ve que no tiene acceso y no puede marcar.
-- Dos ejecuciones simultáneas del job envían un solo correo por recordatorio.
+- Dos ejecuciones del job el mismo día envían un solo correo por recordatorio.
 - Un rechazo muestra la observación y el MdV vuelve a aparecer en los avisos.
 - El estado del recordatorio siempre se calcula.
 - Los indicadores sin MdV no se pueden elegir al crear un recordatorio.
