@@ -9,6 +9,20 @@ from enum import Enum
 PLATFORM_ID = "recordatorios"
 TIMEZONE = "America/Santiago"
 
+# Colecciones del módulo (ADR-022, punto 1). Todas con prefijo para no chocar con nombres genéricos.
+C_REMINDERS = "reminders"
+C_DELIVERIES = "reminder_deliveries"
+C_NOTICE_LOG = "reminder_notice_log"
+C_HOLIDAYS = "reminder_holidays"
+C_INSTRUMENTS = "reminder_instruments"
+C_TEAMS = "reminder_teams"
+C_INDICATORS = "reminder_indicators"
+C_DIRECTORY = "reminder_directory"
+C_GROUPS = "reminder_groups"
+C_TEMPLATES = "reminder_templates"
+COLLECTIONS = (C_REMINDERS, C_DELIVERIES, C_NOTICE_LOG, C_HOLIDAYS, C_INSTRUMENTS, C_TEAMS, C_INDICATORS,
+               C_DIRECTORY, C_GROUPS, C_TEMPLATES)
+
 # Límites de texto y de calendario. Si cambian, cambian también el formulario y `REGLAS.md`.
 NOTE_MAX = 300                 # comentario adicional del aviso
 OBSERVATION_MIN = 5            # observación al rechazar
@@ -63,6 +77,11 @@ class NoticeType(str, Enum):
     FINAL = "final"        # ventana final, un correo por día hábil
     OVERDUE = "overdue"    # pasada la fecha límite, un correo por día hábil
     MANUAL = "manual"      # «enviar ahora»; cuenta como el correo del día
+
+
+class DirectoryKind(str, Enum):
+    PERSON = "persona"     # inicia sesión y se sugiere en el autocompletado
+    GROUP = "grupo"        # alias de grupo: recibe correo, no inicia sesión, no se sugiere
 
 
 class TemplateKind(str, Enum):

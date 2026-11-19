@@ -12,6 +12,10 @@ PLATFORMS_SEED = [
      "roles": ["admin", "editor", "viewer"], "status": "active"},
     {"_id": "selloverde", "name": "Sello Verde", "base_url": "https://selloverde.slepllanquihue.gob.cl",
      "roles": ["admin", "editor", "viewer"], "status": "active"},
+    # ADR-022: plataforma restringida, sin concesión por defecto; se otorga desde Usuarios. En una base que ya
+    # existe la inserta `scripts/load_reminders_data.py` (este seed solo corre con la colección vacía).
+    {"_id": "recordatorios", "name": "Recordatorios", "base_url": "https://datos.slepllanquihue.gob.cl",
+     "roles": ["admin", "editor", "viewer"], "status": "active"},
 ]
 
 

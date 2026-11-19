@@ -51,6 +51,7 @@ async def test_BE01_indexes_created_on_establishments_rbd():
     mock_db.resource_grants = MagicMock(); mock_db.resource_grants.create_index = AsyncMock()
     mock_db.vault_credentials = MagicMock(); mock_db.vault_credentials.create_index = AsyncMock(); mock_db.portal_topics = MagicMock(); mock_db.portal_topics.create_index = AsyncMock(); mock_db.portal_resources = MagicMock(); mock_db.portal_resources.create_index = AsyncMock()
     mock_db.subrogations = MagicMock(); mock_db.subrogations.create_index = AsyncMock()
+    for _n in ("reminders", "reminder_deliveries", "reminder_notice_log", "reminder_holidays", "reminder_instruments", "reminder_teams", "reminder_indicators", "reminder_directory", "reminder_groups", "reminder_templates"): setattr(mock_db, _n, MagicMock(create_index=AsyncMock()))   # ADR-022
 
     svc = DatabaseService()
     svc.db = mock_db
@@ -86,6 +87,7 @@ async def test_BE01_indexes_created_on_metrics_rbd_year_compound():
     mock_db.resource_grants = MagicMock(); mock_db.resource_grants.create_index = AsyncMock()
     mock_db.vault_credentials = MagicMock(); mock_db.vault_credentials.create_index = AsyncMock(); mock_db.portal_topics = MagicMock(); mock_db.portal_topics.create_index = AsyncMock(); mock_db.portal_resources = MagicMock(); mock_db.portal_resources.create_index = AsyncMock()
     mock_db.subrogations = MagicMock(); mock_db.subrogations.create_index = AsyncMock()
+    for _n in ("reminders", "reminder_deliveries", "reminder_notice_log", "reminder_holidays", "reminder_instruments", "reminder_teams", "reminder_indicators", "reminder_directory", "reminder_groups", "reminder_templates"): setattr(mock_db, _n, MagicMock(create_index=AsyncMock()))   # ADR-022
 
     svc = DatabaseService()
     svc.db = mock_db
@@ -121,6 +123,7 @@ async def test_BE01_indexes_created_on_counterparts_rbd():
     mock_db.resource_grants = MagicMock(); mock_db.resource_grants.create_index = AsyncMock()
     mock_db.vault_credentials = MagicMock(); mock_db.vault_credentials.create_index = AsyncMock(); mock_db.portal_topics = MagicMock(); mock_db.portal_topics.create_index = AsyncMock(); mock_db.portal_resources = MagicMock(); mock_db.portal_resources.create_index = AsyncMock()
     mock_db.subrogations = MagicMock(); mock_db.subrogations.create_index = AsyncMock()
+    for _n in ("reminders", "reminder_deliveries", "reminder_notice_log", "reminder_holidays", "reminder_instruments", "reminder_teams", "reminder_indicators", "reminder_directory", "reminder_groups", "reminder_templates"): setattr(mock_db, _n, MagicMock(create_index=AsyncMock()))   # ADR-022
 
     svc = DatabaseService()
     svc.db = mock_db
@@ -155,6 +158,7 @@ async def test_BE01_indexes_created_on_metrics_year_for_analytics():
     mock_db.resource_grants = MagicMock(); mock_db.resource_grants.create_index = AsyncMock()
     mock_db.vault_credentials = MagicMock(); mock_db.vault_credentials.create_index = AsyncMock(); mock_db.portal_topics = MagicMock(); mock_db.portal_topics.create_index = AsyncMock(); mock_db.portal_resources = MagicMock(); mock_db.portal_resources.create_index = AsyncMock()
     mock_db.subrogations = MagicMock(); mock_db.subrogations.create_index = AsyncMock()
+    for _n in ("reminders", "reminder_deliveries", "reminder_notice_log", "reminder_holidays", "reminder_instruments", "reminder_teams", "reminder_indicators", "reminder_directory", "reminder_groups", "reminder_templates"): setattr(mock_db, _n, MagicMock(create_index=AsyncMock()))   # ADR-022
 
     svc = DatabaseService()
     svc.db = mock_db
@@ -192,6 +196,7 @@ async def test_BE01_ensure_indexes_is_idempotent():
     mock_db.resource_grants = MagicMock(); mock_db.resource_grants.create_index = AsyncMock()
     mock_db.vault_credentials = MagicMock(); mock_db.vault_credentials.create_index = AsyncMock(); mock_db.portal_topics = MagicMock(); mock_db.portal_topics.create_index = AsyncMock(); mock_db.portal_resources = MagicMock(); mock_db.portal_resources.create_index = AsyncMock()
     mock_db.subrogations = MagicMock(); mock_db.subrogations.create_index = AsyncMock()
+    for _n in ("reminders", "reminder_deliveries", "reminder_notice_log", "reminder_holidays", "reminder_instruments", "reminder_teams", "reminder_indicators", "reminder_directory", "reminder_groups", "reminder_templates"): setattr(mock_db, _n, MagicMock(create_index=AsyncMock()))   # ADR-022
 
     svc = DatabaseService()
     svc.db = mock_db

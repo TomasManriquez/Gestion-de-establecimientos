@@ -1,0 +1,147 @@
+"""BE72 — Concurrencia real del módulo reminders contra un MongoDB de verdad (ADR-022, S2).
+
+La base simulada (`fake_mongo.py`) ejecuta una operación a la vez, así que no puede demostrar que el índice único
+parcial ni el filtro por estado resistan peticiones simultáneas. Estas pruebas necesitan un Mongo real y se
+saltan si no hay uno. Para correrlas:
+
+    docker run -d --rm --name reminders-test-mongo -p 27099:27017 mongo:7.0
+    REMINDERS_REAL_MONGO_URL=mongodb://localhost:27099 python -m pytest tests/test_BE72_reminders_real_mongo.py
+    docker stop reminders-test-mongo
+
+Cada prueba usa una base propia (`rem_test_<id>`) que borra al terminar.
+"""
+import asyncio
+import os
+import uuid
+from contextlib import asynccontextmanager
+from datetime import date, datetime
+from unittest.mock import patch
+
+import pytest
+from pymongo.errors import DuplicateKeyError
+
+from app.database.database_service import DatabaseService, db_service
+from app.reminders import reminders_seed
+from app.reminders.reminders_entity import C_DELIVERIES, C_REMINDERS, C_TEMPLATES, DeliveryStatus as S
+from app.reminders.reminders_rules import RECIPIENT, REVIEWER, CleanReminder, MdvView, Recipients, ReminderError
+from app.reminders.reminders_service import create_reminder, reserve_notice, transition_delivery
+
+URL = os.environ.get("REMINDERS_REAL_MONGO_URL")
+pytestmark = pytest.mark.skipif(not URL, reason="REMINDERS_REAL_MONGO_URL no está definida (ver el docstring)")
+
+NOW = datetime(2026, 11, 19, 12, 0)
+
+
+def _clean(*mdv_ids):
+    return CleanReminder(
+        teams=("gestion-de-personas",), indicator_id="i1", indicator_name="Indicador",
+        mdvs=tuple(MdvView(m, f"texto {m}") for m in mdv_ids), recipients=Recipients(("a@slepllanquihue.cl",), ()),
+        first=date(2026, 11, 23), second=date(2026, 12, 3), due=date(2026, 12, 18),
+        drive_url="https://drive.google.com/drive/folders/x", template_id="t1", note="")
+
+
+@asynccontextmanager
+async def real_db():
+    from motor.motor_asyncio import AsyncIOMotorClient
+    client = AsyncIOMotorClient(URL, serverSelectionTimeoutMS=5000)
+    db = client[f"rem_test_{uuid.uuid4().hex[:10]}"]
+    ds = DatabaseService()
+    ds.db = db
+    await ds.ensure_indexes()                       # los índices de producción, no una copia
+    try:
+        with patch.object(db_service, "db", db):
+            yield db
+    finally:
+        await client.drop_database(db.name)
+        client.close()
+
+
+def _codes(results):
+    return sorted(type(r).__name__ if not isinstance(r, ReminderError) else r.code for r in results)
+
+
+async def test_BE72_partial_unique_index_exists_with_holds_filter():
+    async with real_db() as db:
+        info = await db[C_DELIVERIES].index_information()
+        partial = [v for v in info.values() if v.get("unique") and v.get("key") == [("mdv_id", 1)]]
+        assert len(partial) == 1 and partial[0]["partialFilterExpression"] == {"holds": True}
+
+
+async def test_BE72_R08_only_one_of_many_simultaneous_creates_wins_the_mdv():
+    async with real_db() as db:
+        results = await asyncio.gather(*[create_reminder(_clean("m1"), created_by=f"u{i}", now=NOW) for i in range(25)],
+                                       return_exceptions=True)
+        wins = [r for r in results if isinstance(r, dict)]
+        assert len(wins) == 1
+        assert _codes([r for r in results if not isinstance(r, dict)]) == ["mdv_taken"] * 24
+        assert await db[C_REMINDERS].count_documents({}) == 1 and await db[C_DELIVERIES].count_documents({}) == 1
+
+
+async def test_BE72_R08_overlapping_sets_never_leave_orphans_or_double_hold():
+    async with real_db() as db:
+        sets = [("m1", "m2"), ("m2", "m3"), ("m3", "m4"), ("m4", "m1"), ("m5",), ("m5", "m6")]
+        results = await asyncio.gather(*[create_reminder(_clean(*s), created_by="u", now=NOW) for s in sets],
+                                       return_exceptions=True)
+        assert all(isinstance(r, dict) or (isinstance(r, ReminderError) and r.code == "mdv_taken") for r in results)
+        held = [d["mdv_id"] async for d in db[C_DELIVERIES].find({"holds": True})]
+        assert len(held) == len(set(held))                                      # ningún MdV en dos recordatorios
+        owners = {d["reminder_id"] async for d in db[C_DELIVERIES].find({})}
+        assert owners == {str(d["_id"]) async for d in db[C_REMINDERS].find({})}   # no quedaron entregas huérfanas
+
+
+async def test_BE72_R06_simultaneous_marks_on_one_delivery_only_one_passes():
+    async with real_db() as db:
+        r = await create_reminder(_clean("m1"), created_by="u", now=NOW)
+        did = str((await db[C_DELIVERIES].find_one({}))["_id"])
+        results = await asyncio.gather(*[
+            transition_delivery(did, current=S.PENDING, target=S.UNDER_REVIEW, actor=RECIPIENT, by=f"p{i}@x.cl", now=NOW)
+            for i in range(20)], return_exceptions=True)
+        assert len([x for x in results if isinstance(x, dict)]) == 1
+        assert _codes([x for x in results if not isinstance(x, dict)]) == ["stale_state"] * 19
+        assert len((await db[C_DELIVERIES].find_one({}))["history"]) == 1
+
+
+async def test_BE72_R09_reopen_and_new_reminder_race_for_a_freed_mdv():
+    async with real_db() as db:
+        await create_reminder(_clean("m1"), created_by="u", now=NOW)
+        did = str((await db[C_DELIVERIES].find_one({}))["_id"])
+        await transition_delivery(did, current=S.PENDING, target=S.UNDER_REVIEW, actor=RECIPIENT, by="p", now=NOW)
+        await transition_delivery(did, current=S.UNDER_REVIEW, target=S.APPROVED, actor=REVIEWER, by="e", now=NOW)
+        reopen, create = await asyncio.gather(
+            transition_delivery(did, current=S.APPROVED, target=S.UNDER_REVIEW, actor=REVIEWER, by="e", now=NOW),
+            create_reminder(_clean("m1"), created_by="u2", now=NOW), return_exceptions=True)
+        assert isinstance(reopen, dict) != isinstance(create, dict)             # gana uno solo
+        loser = create if isinstance(reopen, dict) else reopen
+        assert isinstance(loser, ReminderError) and loser.code == "mdv_taken"
+        assert await db[C_DELIVERIES].count_documents({"mdv_id": "m1", "holds": True}) == 1
+
+
+async def test_BE72_R13_simultaneous_job_runs_reserve_the_days_notice_once():
+    async with real_db() as db:
+        r = await create_reminder(_clean("m1"), created_by="u", now=NOW)
+        rid = str(r["_id"])
+        got = await asyncio.gather(*[reserve_notice(rid, date(2026, 11, 23)) for _ in range(20)])
+        assert len([g for g in got if g is not None]) == 1
+        assert (await db[C_REMINDERS].find_one({}))["last_notice_on"] == "2026-11-23"
+
+
+async def test_BE72_R28_only_one_default_template_per_kind():
+    async with real_db() as db:
+        await reminders_seed.apply(db, await reminders_seed.plan(db, now=NOW))
+        dup = {"kind": "aviso", "name": "Otra", "name_key": "otra", "subject": "x", "blocks": [], "active": True,
+               "default": True}
+        with pytest.raises(DuplicateKeyError):
+            await db[C_TEMPLATES].insert_one(dict(dup))
+        await db[C_TEMPLATES].insert_one({**dup, "default": False})            # una no predeterminada sí cabe
+
+
+async def test_BE72_seed_loads_into_a_real_database_twice_without_duplicating():
+    async with real_db() as db:
+        p = await reminders_seed.plan(db, now=NOW)
+        await reminders_seed.apply(db, p)
+        counts = [await db[c].count_documents({}) for c in
+                  ("reminder_instruments", "reminder_teams", "reminder_indicators", "reminder_directory",
+                   "reminder_holidays", "reminder_templates")]
+        assert counts == [7, 10, 107, 314, 9, 2]
+        assert (await reminders_seed.plan(db, now=NOW)).total == 0
+        assert await db.platforms.count_documents({"_id": "recordatorios"}) == 1

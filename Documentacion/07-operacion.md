@@ -300,6 +300,30 @@ Requiere que `MONGODB_URL` apunte a la base correcta y que la base esté poblada
 > el script y contrastar su resumen final con
 > `db.establishments.countDocuments({location: {$exists: true}})`.
 
+### 4.2.1 Catálogo, directorio y plantillas de recordatorios (ADR-022)
+
+```bash
+docker compose exec backend python scripts/load_reminders_data.py            # solo cuenta lo que falta
+docker compose exec backend python scripts/load_reminders_data.py --apply    # carga lo que falta
+```
+
+Carga desde `backend/seed/reminders/` (`catalog_seed.json` y `directory_seed.csv`, información institucional
+versionada): 7 instrumentos, 10 equipos, 107 indicadores con 190 MdV, 314 correos del directorio (9 alias de
+grupo), 9 feriados de 2026, las dos plantillas predeterminadas (aviso y rechazo) y la plataforma `recordatorios`
+(`PLATFORMS_SEED` solo siembra con la colección vacía, así que no llega sola a una base existente). Es
+**idempotente** e inserta solo lo que falta, por clave natural: no pisa nombres, activaciones ni plantillas
+editadas a mano. Para feriados de otro año, agregarlos a `catalog_seed.json` y volver a correrlo. Hacer un
+respaldo antes (`scripts/backup-mongo.sh`) y haber arrancado la app una vez antes de `--apply` para que existan
+los índices únicos. La plataforma se concede a cada persona desde Usuarios.
+
+**Prueba de concurrencia contra un MongoDB real** (se salta sin uno; `tests/test_BE72_*`):
+
+```bash
+docker run -d --rm --name reminders-test-mongo -p 27099:27017 mongo:7.0
+REMINDERS_REAL_MONGO_URL=mongodb://localhost:27099 python -m pytest tests/test_BE72_reminders_real_mongo.py
+docker stop reminders-test-mongo
+```
+
 ### 4.3 Planilla origen
 
 `Documentacion/2026 - Directorio SLEP Llanquihue.xlsx` y `excel_details.txt` describen la
