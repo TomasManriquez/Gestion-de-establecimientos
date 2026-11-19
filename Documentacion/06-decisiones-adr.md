@@ -1010,9 +1010,11 @@ concesión por unidad solo alcanza a quien ya la tenga. Nuevo arista `access →
 
 ## ADR-022 · Módulo `reminders`: recordatorios de medios de verificación con entrega por documento
 
-**Estado:** **aceptada** (2026-11-09). No hay código en el repo: todo lo que sigue es `🧭 DISEÑO` hasta que se
-implemente y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
-difieren.
+**Estado:** **aceptada** (2026-11-09; ampliada el 2026-11-19 con accesos, plantillas de correo y catálogo). Del
+módulo solo existe el soporte de varios destinatarios y CC en `mail_service` (`test_BE43_*`): lo demás es
+`🧭 DISEÑO` hasta que se implemente y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
+difieren. El diseño de pantallas acordado está en el canvas «Recordatorios — vista de gestión» (seguimiento,
+creación, entrega, rechazo y plantillas).
 
 **Contexto.** Hoy las unidades entregan los medios de verificación (MdV) de sus indicadores con un sistema en
 Sheets, Apps Script y AppSheet. Falló porque un mismo enlace del correo cambiaba el estado de toda la tarea sin
@@ -1026,11 +1028,17 @@ combinaciones como `PyCG - UATP`).
 1. **Módulo `reminders` autocontenido** (`05` §1), dueño de todas sus colecciones (ADR-019), con prefijo para no
    chocar con nombres genéricos: `reminders`, `reminder_deliveries`, `reminder_notice_log`, `reminder_holidays`,
    `reminder_instruments`, `reminder_teams`, `reminder_indicators` (con sus MdV embebidos y un `id` propio por
-   MdV), `reminder_directory` y `reminder_groups`. **No lee `users` ni `units`** (ADR-013): de la plataforma solo
-   consume la sesión y el acceso. Los equipos son propios del módulo, no unidades.
-2. **Un indicador por recordatorio.** El recordatorio guarda: instrumento, equipos (1 o más), indicador,
-   destinatarios (`to` y `cc`, como copia), fecha límite, días antes del primer aviso, una carpeta de Drive (la
-   raíz del indicador) y `last_notice_on`. Si hace falta otro indicador, es otro recordatorio.
+   MdV), `reminder_directory`, `reminder_groups` y `reminder_templates`. **No lee `users` ni `units`** (ADR-013):
+   de la plataforma solo consume la sesión y el acceso. Los equipos son propios del módulo, no unidades.
+2. **Un indicador por recordatorio.** El recordatorio guarda: instrumento, equipos (1 o más), indicador, los MdV
+   pedidos (uno o más; **nunca cero**), destinatarios (`to` y `cc`, como copia), fecha del primer aviso, fecha del
+   segundo aviso, fecha límite, carpeta de Drive (obligatoria, `https://drive.google.com/…`), plantilla de aviso,
+   comentario adicional opcional (≤ 300 caracteres) y `last_notice_on`. Si hace falta otro indicador, es otro
+   recordatorio. El formulario parte por el **equipo**: solo ofrece los indicadores de los equipos elegidos.
+   **Fechas:** el primer aviso es **posterior a hoy** (`America/Santiago`), también con «crear y enviar ahora», que
+   ya ocupa el día de hoy; el segundo aviso es posterior al primero y la fecha límite no es anterior al segundo.
+   **Un MdV está en un solo recordatorio activo a la vez:** el formulario muestra los ya cubiertos y no deja
+   elegirlos; el service lo vuelve a comprobar.
 3. **Entregas.** Una por `(recordatorio, MdV)`, con índice único. Campos: `status`, `observations`, `history`,
    `directed_to` (correo o `null` = equipo completo; **solo informativo**), `submitted_by` y `updated_at`.
 4. **Quién marca.** Cualquier persona con sesión (ADR-016) cuyo correo esté entre los destinatarios guardados del
@@ -1040,9 +1048,18 @@ combinaciones como `PyCG - UATP`).
    en `true` (ADR-015), decisión de despliegue que no toma este módulo. Un alias de grupo no inicia sesión, así que
    el autocompletado **no lo sugiere**: filtra por `tipo=persona`, un dato del directorio, sin lista de excepciones en
    el código. Para marcar hace falta que el correo personal de quien lo atiende sea también destinatario.
-5. **Quién gestiona.** Plataforma nueva **`recordatorios`** con roles `admin/editor/viewer`: `editor` crea y edita
-   recordatorios, aprueba, rechaza, cancela y usa «enviar ahora»; `admin` además mantiene el catálogo, los
-   feriados y el directorio; `viewer` solo lee el panel. El recordatorio tiene un estado **derivado**, nunca guardado.
+   **Ser destinatario no requiere concesión de la plataforma** (decisión del 2026-11-19): el destinatario llega por
+   el enlace del correo y solo ve los recordatorios donde está su correo (`to` o `cc`), con su avance, los
+   comentarios de rechazo y la carpeta. No ve el panel, otros recordatorios ni el directorio.
+5. **Quién gestiona: plataforma restringida.** Plataforma nueva **`recordatorios`** con roles
+   `admin/editor/viewer`, que **solo se concede desde Usuarios** (el diálogo de accesos y la asignación masiva ya
+   listan las plataformas de la colección). No tiene concesión por defecto: el alta automática de ADR-015 da
+   `datos/viewer` y nada aquí, así que ni el dominio ni `is_slep_staff` abren el módulo. El menú «Recordatorios»
+   aparece solo a quien tiene un rol en ella. `viewer` ve **todo** el panel en solo lectura (decisión del
+   2026-11-19); `editor` además crea, edita y cancela recordatorios, aprueba y rechaza entregas, usa «enviar
+   ahora», guarda grupos y **elige** plantillas; `admin` además **crea y edita plantillas** (decisión del
+   2026-11-19), mantiene el catálogo (nombres y activación, punto 13), los feriados y el directorio. El
+   recordatorio tiene un estado **derivado**, nunca guardado.
 6. **Directorio y grupos de acceso rápido.** `reminder_directory` (`correo`, `nombre`, `tipo` persona o grupo) se
    carga con un script idempotente desde un CSV `correo;nombre;tipo`; **no es `users`** y nada lo convierte en
    permisos. Al crear un recordatorio se eligen equipos y correos (con autocompletado) y se puede guardar la selección
@@ -1055,9 +1072,11 @@ combinaciones como `PyCG - UATP`).
    el dominio (ADR-015); la interfaz lo advierte, igual que si el texto escrito coincide con un `tipo=grupo`.
 7. **El correo.** Cada recordatorio envía como máximo un correo por día, y solo en los días que marca su calendario
    (primer aviso, segundo aviso y ventana final); «enviar ahora» es la excepción. Para: los correos seleccionados; CC: los agregados. Asunto
-   `Instrumento - Indicador`. Cuerpo: fecha límite y la lista de MdV activos (`pending`, `rejected`; los rechazados
-   con su observación), con dos botones: carpeta de Drive y **Entregar** (`/recordatorios/{id}`, sin secreto: la
-   identidad la da el login y la acción es por documento). `mail_service.send` acepta una lista en `to` y un `cc`
+   y cuerpo salen de la **plantilla** del recordatorio (punto 12; la predeterminada usa `Instrumento - Indicador`).
+   El cuerpo lleva la lista de MdV activos (`pending`, `rejected`; los rechazados con su observación), el
+   comentario adicional si lo hay, y los botones de carpeta de Drive y **Entregar** (`/recordatorios/{id}`, sin
+   secreto: la identidad la da el login y la acción es por documento). Los MdV en revisión no se listan; si no
+   queda ninguno activo, no se envía. `mail_service.send` acepta una lista en `to` y un `cc`
    opcional, **compatible hacia atrás** (hoy lo usan invitaciones y restablecimientos). Sigue sin haber endpoint
    genérico de envío (ADR-012): los destinatarios salen siempre del recordatorio guardado, nunca de la petición.
 8. **Reglas que se conservan del código entregado:** máquina de estados, observaciones obligatorias al rechazar,
@@ -1066,6 +1085,12 @@ combinaciones como `PyCG - UATP`).
    entrega al recordatorio, con una reserva condicional sobre `last_notice_on` antes de enviar, que se devuelve si
    el envío falla. El rechazo avisa a **todos los destinatarios**, porque el estado es compartido (decisión del 2026-11-09).
    Dejan de regir las reglas por persona (unicidad, un correo por persona, enlace por entrega).
+   **Decisiones del 2026-11-19:** pasada la fecha límite con MdV abiertos se sigue enviando un correo por día hábil,
+   marcado como vencido, hasta que se cumpla o se cancele; «enviar ahora» **cuenta como el correo del día** (ese día
+   ya no sale el programado); el `editor` puede **reabrir** un MdV aprobado en cualquier caso (vuelve a revisión);
+   un `editor` que además es destinatario puede aprobar lo que él mismo marcó, sin registro especial; después de
+   crear se pueden cambiar destinatarios, fechas, plantilla, comentario y carpeta, **agregar** un MdV libre y
+   **quitar** uno solo si está pendiente; el indicador no cambia.
 9. **Job diario.** Un solo disparador, el cron del host, que invoca un comando del módulo; no hay endpoint ni
    scheduler dentro del proceso (con dos workers correría dos veces; la reserva lo haría seguro, pero no hace falta).
 10. **Rutas** bajo `/api/v1/reminders/…` (D10, ADR-021). **Archivos extra** del módulo, `reminders_rules.py` (reglas
@@ -1075,12 +1100,30 @@ combinaciones como `PyCG - UATP`).
     correos, 9 de ellos alias) y los 9 feriados de 2026. **No** se migran recordatorios, entregas ni la bitácora
     de la planilla. Los indicadores 84 a 89 no tienen MdV: se migran igual y el formulario no los ofrece hasta
     que se les cargue uno. Los equipos (`PMG`: comités y coordinaciones incluidos) se tratan como equipos normales.
+12. **Plantillas de correo sin tocar código** (decisión del 2026-11-19). `reminder_templates` guarda plantillas
+    de dos tipos, **aviso** y **rechazo**, cada una con nombre, asunto, bloques, `active` y `default` (una
+    predeterminada por tipo). El cuerpo es una **lista ordenada de bloques**, no HTML libre: `texto` (con variables),
+    `medios` (lista de MdV), `nota` (comentario adicional del aviso u observación del rechazo), `boton` (texto
+    editable) y `carpeta`. Las variables son una lista cerrada (`{destinatario}`, `{instrumento}`, `{indicador}`,
+    `{vencimiento}`, `{dias_habiles}`, `{plazo}`: «quedan N días hábiles», «vence hoy» o «venció hace N días
+    hábiles»); una desconocida se rechaza al guardar. El backend renderiza y escapa todo dato (como
+    `reminders_templates.py`). **`{dias_habiles}` y `{plazo}` se calculan en cada envío**, nunca al crear. Guardar
+    una plantilla sin bloque `nota` se permite **con advertencia**: el comentario no llegaría al correo. Solo
+    `admin` crea, edita, activa y marca la predeterminada; `editor` elige entre las activas al crear un
+    recordatorio y al rechazar. Las plantillas no se borran: una inactiva no se ofrece, pero los recordatorios que
+    ya la usan siguen enviándose con ella. El recordatorio guarda la referencia, así que corregir una plantilla
+    corrige los avisos siguientes. Se siembran las predeterminadas (aviso y rechazo) equivalentes al formato actual.
+13. **Catálogo.** `admin` renombra y activa o desactiva indicadores y MdV con `PATCH /api/v1/reminders/indicators/{id}`
+    y `PATCH /api/v1/reminders/indicators/{id}/mdvs/{mdv_id}`; no cambian `id` ni claves naturales ni se borran.
+    Al crear un recordatorio se **copia** el texto del indicador y de sus MdV (confirmado el 2026-11-19): un
+    renombrado posterior no altera recordatorios ni correos ya creados.
 
 **Consecuencias.**
-- **Nuevas colecciones:** las nueve de arriba. Van a `02`, al mapa de dueños de `test_BE63` y, con sus aristas, a
+- **Nuevas colecciones:** las diez de arriba. Van a `02`, al mapa de dueños de `test_BE63` y, con sus aristas, a
   `test_BE45`. Nuevo contrato en `03` y la plataforma `recordatorios` en `04`.
 - **Plataforma `recordatorios`:** `PLATFORMS_SEED` se siembra solo con la colección vacía (ADR-009), así que no
-  llega sola a la base actual: hace falta un script que la inserte.
+  llega sola a la base actual: hace falta un script que la inserte. Las concesiones las da un `iam/admin` desde
+  Usuarios; el frontend necesita las etiquetas de rol de esta plataforma.
 - **Regla 3 de despliegue:** dependencia nueva `tzdata` (rebuild de la imagen del backend; `python:slim` puede no
   traer zonas horarias); sin variables de entorno nuevas; cron en el host, documentado en `07`. `ensure_indexes()`
   al arrancar (`lifespan`).
@@ -1088,11 +1131,14 @@ combinaciones como `PyCG - UATP`).
 - **Brechas:** los cambios al recordatorio no pasan por `audit_log` (D36); el rastro es `history` de cada entrega.
 - **Tests mínimos:** transiciones y calendario puros; dos marcas simultáneas sobre un mismo MdV (gana una, contra
   Mongo real); dos ejecuciones del job el mismo día envían un solo correo por recordatorio; quien no es destinatario no puede marcar;
-  quitar un correo de un recordatorio no lo quita del grupo; toda ruta declara `require_access`.
+  quitar un correo de un recordatorio no lo quita del grupo; toda ruta declara `require_access`; una cuenta sin
+  rol en `recordatorios` no ve el panel pero sí, si es destinataria, su recordatorio; `viewer` no escribe; `editor`
+  no edita plantillas; un MdV no entra en dos recordatorios activos; el primer aviso no puede ser hoy;
+  `{dias_habiles}` cambia entre dos envíos del mismo recordatorio; una variable desconocida no se guarda.
 
 > ⚠️ NO VERIFICADO: cuántos destinatarios admite una sola entrega por SMTP o Gmail y cómo se comporta con los alias
-> del dominio; el soporte de `cc` en `mail_service` no existe todavía. Se comprueba con un envío real al
-> implementar.
+> del dominio. El soporte de lista y `cc` en `mail_service` ya existe (`test_BE43_*`), pero solo contra servidores
+> simulados: se comprueba con un envío real al implementar.
 
 **Alternativas descartadas.** Un enlace con token HMAC por entrega: no dice quién actúa. Un correo y un estado por
 persona: el sistema viejo lo hacía y la unidad no veía el avance compartido. Vincular los correos a `units` o
