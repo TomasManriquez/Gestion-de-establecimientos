@@ -1087,7 +1087,8 @@ combinaciones como `PyCG - UATP`).
    Dejan de regir las reglas por persona (unicidad, un correo por persona, enlace por entrega).
    **Decisiones del 2026-11-19:** pasada la fecha límite con MdV abiertos se sigue enviando un correo por día hábil,
    marcado como vencido, hasta que se cumpla o se cancele; «enviar ahora» **cuenta como el correo del día** (ese día
-   ya no sale el programado); el `editor` puede **reabrir** un MdV aprobado en cualquier caso (vuelve a revisión);
+   ya no sale el programado) y **no reemplaza al segundo aviso** (si se envía entre el primero y el segundo, el
+   segundo sale igual en su fecha); un segundo aviso que cae en la ventana final sale como **aviso urgente**; el `editor` puede **reabrir** un MdV aprobado en cualquier caso (vuelve a revisión);
    un `editor` que además es destinatario puede aprobar lo que él mismo marcó, sin registro especial; después de
    crear se pueden cambiar destinatarios, fechas, plantilla, comentario y carpeta, **agregar** un MdV libre y
    **quitar** uno solo si está pendiente; el indicador no cambia.
@@ -1104,9 +1105,10 @@ combinaciones como `PyCG - UATP`).
     de dos tipos, **aviso** y **rechazo**, cada una con nombre, asunto, bloques, `active` y `default` (una
     predeterminada por tipo). El cuerpo es una **lista ordenada de bloques**, no HTML libre: `texto` (con variables),
     `medios` (lista de MdV), `nota` (comentario adicional del aviso u observación del rechazo), `boton` (texto
-    editable) y `carpeta`. Las variables son una lista cerrada (`{destinatario}`, `{instrumento}`, `{indicador}`,
+    editable) y `carpeta`. Las variables son una lista cerrada (`{instrumento}`, `{indicador}`,
     `{vencimiento}`, `{dias_habiles}`, `{plazo}`: «quedan N días hábiles», «vence hoy» o «venció hace N días
-    hábiles»); una desconocida se rechaza al guardar. El backend renderiza y escapa todo dato (como
+    hábiles»); una desconocida se rechaza al guardar. No hay variable con el nombre de una persona ni de un equipo:
+    el correo es uno solo para todos los destinatarios y el saludo es «Estimados(as):». El backend renderiza y escapa todo dato (como
     `reminders_templates.py`). **`{dias_habiles}` y `{plazo}` se calculan en cada envío**, nunca al crear. Guardar
     una plantilla sin bloque `nota` se permite **con advertencia**: el comentario no llegaría al correo. Solo
     `admin` crea, edita, activa y marca la predeterminada; `editor` elige entre las activas al crear un

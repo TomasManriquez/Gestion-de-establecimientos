@@ -1,0 +1,63 @@
+# Reglas de negocio del módulo `reminders`
+
+Fuente: ADR-022 (`Documentacion/06-decisiones-adr.md`). Cada regla está implementada en
+`reminders_rules.py` (R01-R24) o `reminders_templates.py` (R25-R30) con su identificador en el docstring, y
+verificada por `tests/test_BE69_reminders_rules.py` y `tests/test_BE70_reminders_templates.py` (el nombre de cada
+test lleva el identificador). Son reglas **puras**: no tocan la base ni el correo; el service (segmento S2-S3) las
+aplica con los datos guardados. Las marcadas **(propuesta)** no salieron de una decisión explícita: confirmar.
+
+## Accesos
+
+| ID | Regla |
+|---|---|
+| R01 | Plataforma `recordatorios`, solo por concesión desde Usuarios. `viewer`: ve todo el panel. `editor`: además crea, edita, cancela, «enviar ahora», revisa entregas, grupos y **elige** plantillas. `admin`: además **edita** plantillas, catálogo, feriados y directorio. Sin rol o con un rol desconocido: nada. |
+| R02 | Destinatario = su correo está en `to` o `cc` del recordatorio, sin distinguir mayúsculas. |
+| R03 | Ve el detalle de un recordatorio quien tiene cualquier rol, o el destinatario aunque no tenga rol. |
+| R04 | Marca una entrega solo un destinatario. Ser `editor` o `admin` no basta. |
+
+## Entregas (una por recordatorio y MdV)
+
+| ID | Regla |
+|---|---|
+| R05 | Entran en los avisos los MdV `pending` y `rejected`. Lo que está en revisión no se recuerda. |
+| R06 | Transiciones: destinatario `pending→under_review` y `rejected→under_review`; revisor `under_review→approved`, `under_review→rejected`, **`approved→under_review` (reabrir, en cualquier caso)** y `pending→cancelled` (quitar el MdV). Ninguna otra. Un recordatorio cancelado no admite ninguna. |
+| R07 | Rechazar exige observación de 5 a 300 caracteres. El correo de rechazo va a todos los destinatarios. |
+| R08 | Un MdV está ocupado mientras su entrega está `pending`, `under_review` o `rejected` en un recordatorio no cancelado. Aprobarla lo libera (se puede pedir en otro período). |
+| R09 | Reabrir un aprobado lo vuelve a ocupar: no se puede si otro recordatorio activo ya lo tomó. |
+| — | Un `editor` que además es destinatario puede aprobar lo que él mismo marcó, sin registro especial. |
+
+## Calendario y estado
+
+| ID | Regla |
+|---|---|
+| R10 | «Hoy» es la fecha en `America/Santiago`. |
+| R11 | Día hábil: lunes a viernes que no sea feriado (`reminder_holidays`). |
+| R12 | `{dias_habiles}`: días hábiles después de hoy hasta la fecha límite inclusive; 0 = vence hoy; negativo = días hábiles vencido. `{plazo}` lo dice en palabras. |
+| R13 | Aviso automático, uno por día hábil como máximo: primer aviso, segundo aviso, ventana final (los últimos 5 días hábiles **hasta la fecha límite inclusive**) y, pasada la fecha, **vencido** cada día hábil hasta cumplir o cancelar. **Si el segundo aviso cae dentro de la ventana final, sale como aviso urgente** (el mismo tipo que la ventana). No sale si no queda nada abierto o si ya salió uno hoy. |
+| R14 | «Enviar ahora» se puede cualquier día, aunque ya haya salido uno, pero **cuenta como el correo del día**. **No reemplaza al segundo aviso:** enviado entre el primero y el segundo, el segundo sale igual en su fecha. Falla si no hay nada abierto. |
+| R15 | Estado derivado: `cancelled`; si hay algo abierto, `alert` (≤ 5 días hábiles o vencido) o `pending`; si no, `review` si hay algo en revisión; si no, `done`. Las entregas canceladas no cuentan. |
+
+## Formulario (crear y editar)
+
+| ID | Regla |
+|---|---|
+| R16 | Se parte por el equipo (uno o más): solo se ofrecen indicadores activos de esos equipos con al menos un MdV activo. |
+| R17 | Al menos un MdV, sin repetir, activos, del indicador y no ocupados (R08). |
+| R18 | Primer aviso **posterior a hoy** (también con «crear y enviar ahora»); segundo aviso posterior al primero; fecha límite no anterior al segundo. **Las tres en día hábil (propuesta).** Al editar, una fecha que no cambió puede estar en el pasado. |
+| R19 | Correos válidos, sin repetir; un CC no repite un Para; al menos un Para; **50 en total como máximo (propuesta, ⚠️ tope real sin verificar)**. Advierte sin bloquear: otro dominio (recibe pero no marca) y alias de grupo (no inicia sesión). |
+| R20 | Carpeta de Drive obligatoria: `https://drive.google.com/…`. |
+| R21 | Comentario adicional opcional, hasta 300 caracteres. |
+| R22 | Plantilla elegida: activa y del tipo que corresponde (aviso al crear, rechazo al rechazar). |
+| R23 | Al editar: cambian destinatarios, fechas, plantilla, comentario y carpeta; se **agrega** un MdV libre del mismo indicador; se **quita** uno solo si está pendiente; nunca queda sin MdV; el indicador no cambia. |
+| R24 | Al crear se **copia** el texto del indicador y de los MdV: un renombrado posterior del catálogo no lo altera. |
+
+## Plantillas de correo
+
+| ID | Regla |
+|---|---|
+| R25 | Bloques `texto`, `medios`, `nota`, `boton`, `carpeta`; nombre ≤ 60, asunto de una línea ≤ 150, texto ≤ 1000, botón ≤ 40, hasta 20 bloques. Variables cerradas: `{instrumento}`, `{indicador}`, `{vencimiento}`, `{dias_habiles}`, `{plazo}`; una desconocida no se guarda. No hay variable con el nombre de una persona ni de un equipo: el correo es uno solo para todos los destinatarios y el saludo es «Estimados(as):». |
+| R26 | **(propuesta)** Toda plantilla tiene un bloque `medios` y uno `boton`: sin ellos el correo no sirve para entregar. |
+| R27 | Sin bloque `nota` se guarda **con advertencia**: el comentario adicional o la observación no llegarían al correo. |
+| R28 | Por tipo, exactamente una predeterminada y activa; para desactivarla primero se elige otra. |
+| R29 | Todo texto y todo dato se escapa; el asunto queda en una línea; `nota` se omite si no hay comentario; los rechazados llevan su observación; el botón apunta a `/recordatorios/{id}`. |
+| R30 | `{dias_habiles}`, `{plazo}` y `{vencimiento}` se calculan **en cada envío**, no al crear. |
