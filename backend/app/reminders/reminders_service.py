@@ -19,6 +19,7 @@ from bson import ObjectId
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 from app.config import settings
+from app.mail.mail_service import MailError, mail_service
 from app.database.database_service import db_service
 from app.reminders.reminders_entity import (
     C_DELIVERIES, C_DIRECTORY, C_GROUPS, C_HOLIDAYS, C_INDICATORS, C_INSTRUMENTS, C_NOTICE_LOG, C_REMINDERS, C_TEAMS,
@@ -28,9 +29,9 @@ from app.reminders.reminders_rules import (
     HOLDING_STATUSES, RECIPIENT, REVIEWER, CleanReminder, IndicatorView, MdvView, ReminderDraft,
     ReminderError, TemplateRef, business_days_left, can, can_mark, check_dates, check_drive_url, check_note,
     check_reminder_not_cancelled, check_template_choice, check_transition, derive_status, normalize_recipients,
-    plan_mdv_changes, today_in_santiago, validate_new_reminder, validate_observation,
+    is_business_day, notice_for, plan_mdv_changes, today_in_santiago, validate_new_reminder, validate_observation,
 )
-from app.reminders.reminders_templates import Block, TemplateData, validate_template
+from app.reminders.reminders_templates import Block, RenderContext, RenderItem, TemplateData, render, validate_template
 
 S = DeliveryStatus
 
@@ -105,10 +106,12 @@ async def transition_delivery(delivery_id: str, *, current: DeliveryStatus, targ
                  "observation": note if target == S.REJECTED else ("" if target == S.UNDER_REVIEW else delivery.get("observation", ""))},
         "$push": {"history": {"from": current.value, "to": target.value, "by": by, "at": now, "note": note}},
     }
-    if target in HOLDING_STATUSES or target == S.UNDER_REVIEW:
+    if target in HOLDING_STATUSES:
         update["$set"]["holds"] = True
     else:
         update["$unset"] = {"holds": ""}
+    if target == S.REJECTED:
+        update["$set"]["notified"] = False          # el correo de rechazo de esta vez aún no salió (S4)
     try:
         result = await db_service.db[C_DELIVERIES].update_one({"_id": oid, "status": current.value}, update)
     except DuplicateKeyError:
@@ -279,7 +282,7 @@ async def get_reminder(reminder_id: str, now: datetime) -> Optional[dict]:
 
 # ======================================================================================= recordatorios
 
-async def create(body: dict, *, created_by: str, now: datetime) -> dict:
+async def create(body: dict, *, created_by: str, now: datetime, send_now: bool = False) -> dict:
     """Crea un recordatorio validando todo el formulario (R16-R22, R24). Devuelve el recordatorio y las
     advertencias (otro dominio, alias de grupo)."""
     today, hol = today_in_santiago(now), await holidays_set()
@@ -294,8 +297,11 @@ async def create(body: dict, *, created_by: str, now: datetime) -> dict:
         allowed_domains=settings.ALLOWED_EMAIL_DOMAINS, group_emails=await _group_emails())
     doc = await create_reminder(clean, created_by=created_by, now=_stamp(now))
     await _remember_emails(clean.recipients.to + clean.recipients.cc, _stamp(now))
-    return {"reminder": await get_reminder(str(doc["_id"]), now),
-            "warnings": [{"code": c, "email": e} for c, e in clean.warnings]}
+    out = {"reminder": await get_reminder(str(doc["_id"]), now),
+           "warnings": [{"code": c, "email": e} for c, e in clean.warnings]}
+    if send_now:                                       # «crear y enviar ahora»: si el correo falla, el recordatorio queda creado
+        out["notice"] = await _try_send(str(doc["_id"]), NoticeType.MANUAL, now)
+    return out
 
 
 async def _live_statuses(rid: str) -> Dict[str, DeliveryStatus]:
@@ -440,6 +446,16 @@ async def mark(reminder_id: str, delivery_ids: List[str], *, email: str, now: da
     if not result["done"] and result["failed"]:
         raise ReminderError(result["failed"][0]["code"])
     return result
+
+
+async def reject(reminder_id: str, delivery_ids: List[str], *, observation: str, template_id: Optional[str], by: str,
+                 now: datetime) -> dict:
+    """Rechaza y avisa a todos los destinatarios. El rechazo queda guardado aunque el correo falle: el aviso se
+    reintenta con `notify_rejections` (decisión del 2026-11-20)."""
+    if template_id:
+        check_template_choice(await _template_ref(template_id), "rechazo")          # antes de cambiar nada
+    result = await review(reminder_id, delivery_ids, "reject", by=by, now=now, observation=observation)
+    return {**result, "notice": await notify_rejections(reminder_id, now, template_id)}
 
 
 _REVIEW = {"approve": DeliveryStatus.APPROVED, "reject": DeliveryStatus.REJECTED, "reopen": DeliveryStatus.UNDER_REVIEW}
@@ -676,3 +692,139 @@ def context(user: dict) -> dict:
     role = role_of(user)
     return {"role": role if role in {r.value for r in Role} else None,
             "actions": [a.value for a in Action if can(role, a)]}
+
+
+# ======================================================================================= correo (S4)
+
+def _deliver_url(reminder_id: str) -> str:
+    """Enlace del botón «Entregar»: sin secreto, la identidad la da el inicio de sesión (ADR-022, punto 7)."""
+    return f"{settings.PUBLIC_BASE_URL.rstrip('/')}/recordatorios/{reminder_id}"
+
+
+async def _load_template(template_id: Optional[str], kind: str) -> TemplateData:
+    """La plantilla del recordatorio, aunque esté inactiva (los ya creados siguen con ella); si no existe, la
+    predeterminada del tipo."""
+    oid = _oid(template_id) if template_id else None
+    doc = None if oid is None else await db_service.db[C_TEMPLATES].find_one({"_id": oid})
+    if doc is None or doc["kind"] != kind:
+        doc = await db_service.db[C_TEMPLATES].find_one({"kind": kind, "default": True})
+    if doc is None:
+        raise ReminderError("template_not_found")
+    return TemplateData(kind=doc["kind"], name=doc["name"], subject=doc["subject"],
+                        blocks=tuple(Block(b["type"], b.get("value", "")) for b in doc["blocks"]),
+                        active=bool(doc.get("active")), default=bool(doc.get("default")))
+
+
+async def _send(doc: dict, tpl: TemplateData, items: List[RenderItem], note: str, now: datetime, hol: Set[date]) -> int:
+    """Renderiza y envía un correo a todos los destinatarios del recordatorio. Devuelve cuántos eran."""
+    today = today_in_santiago(now)
+    ctx = RenderContext(
+        instrument=doc.get("instrument", ""), indicator=doc["indicator_name"], due=date.fromisoformat(doc["due_on"]),
+        days_left=business_days_left(today, date.fromisoformat(doc["due_on"]), hol), items=tuple(items), note=note,
+        drive_url=doc["drive_url"], deliver_url=_deliver_url(str(doc["_id"])))
+    subject, html, text = render(tpl, ctx)
+    await mail_service.send(to=doc["to"], subject=subject, html=html, text=text, cc=doc["cc"] or None)
+    return len(doc["to"]) + len(doc["cc"])
+
+
+async def send_notice(reminder_id: str, kind: NoticeType, now: datetime) -> dict:
+    """Envía el aviso del recordatorio con su plantilla: la lista trae solo lo abierto (`pending`, `rejected`).
+    Un aviso automático reserva antes el correo del día (R13) y devuelve `{"sent": False}` si otro proceso ya lo
+    tomó; «enviar ahora» (R14) va aunque ya haya salido uno, pero igual cuenta como el correo del día. Si el envío
+    falla se devuelve la reserva, se deja en la bitácora y se lanza `mail_failed`."""
+    oid = _oid(reminder_id)
+    doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
+    if doc is None:
+        raise ReminderError("not_found")
+    check_reminder_not_cancelled(bool(doc.get("cancelled_at")))
+    deliveries = [d async for d in db_service.db[C_DELIVERIES].find({"reminder_id": reminder_id})]
+    by_mdv = {d["mdv_id"]: d for d in deliveries}
+    items = [RenderItem(m["text"], DeliveryStatus(by_mdv[m["id"]]["status"]), by_mdv[m["id"]].get("observation", ""))
+             for m in doc.get("mdvs", []) if m["id"] in by_mdv and DeliveryStatus(by_mdv[m["id"]]["status"]) in (S.PENDING, S.REJECTED)]
+    if not items:
+        raise ReminderError("nothing_to_send")
+    today = today_in_santiago(now)
+    if kind == NoticeType.MANUAL:
+        previous = doc.get("last_notice_on")
+        await db_service.db[C_REMINDERS].update_one({"_id": oid}, {"$set": {"last_notice_on": today.isoformat()}})
+    else:
+        taken = await reserve_notice(reminder_id, today)
+        if taken is None:
+            return {"sent": False, "reason": "already_sent"}
+        previous = taken["previous"]
+    try:
+        count = await _send(doc, await _load_template(doc.get("template_id"), "aviso"), items, doc.get("note", ""), now,
+                            await holidays_set())
+    except (MailError, ReminderError) as exc:
+        code = exc.code
+        await release_notice(reminder_id, today, previous)
+        await log_notice(reminder_id, on=today, kind=kind, recipients=0, ok=False, now=_stamp(now), error=code)
+        raise ReminderError("mail_failed", code)
+    await log_notice(reminder_id, on=today, kind=kind, recipients=count, ok=True, now=_stamp(now))
+    return {"sent": True, "type": kind.value, "recipients": count}
+
+
+async def _try_send(reminder_id: str, kind: NoticeType, now: datetime) -> dict:
+    try:
+        return await send_notice(reminder_id, kind, now)
+    except ReminderError as exc:
+        return {"sent": False, "code": exc.code, "detail": exc.detail}
+
+
+async def notify_rejections(reminder_id: str, now: datetime, template_id: Optional[str] = None) -> dict:
+    """Avisa a todos los destinatarios de los rechazos que aún no se avisaron: un correo por cada observación
+    distinta, con la plantilla de rechazo. Marca `notified` solo si el envío salió; lo que falla se reintenta."""
+    oid = _oid(reminder_id)
+    doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
+    if doc is None:
+        raise ReminderError("not_found")
+    pending = [d async for d in db_service.db[C_DELIVERIES].find(
+        {"reminder_id": reminder_id, "status": S.REJECTED.value, "notified": {"$ne": True}})]
+    if not pending:
+        return {"sent": 0, "failed": []}
+    texts = {m["id"]: m["text"] for m in doc.get("mdvs", [])}
+    groups: Dict[str, List[dict]] = {}
+    for d in pending:
+        groups.setdefault(d.get("observation", ""), []).append(d)
+    tpl, hol, today = await _load_template(template_id, "rechazo"), await holidays_set(), today_in_santiago(now)
+    sent, failed = 0, []
+    for observation, ds in groups.items():
+        items = [RenderItem(texts.get(d["mdv_id"], ""), S.REJECTED, "") for d in ds]           # la observación va en el bloque `nota`
+        try:
+            count = await _send(doc, tpl, items, observation, now, hol)
+        except (MailError, ReminderError) as exc:
+            failed.append({"code": exc.code, "delivery_ids": [str(d["_id"]) for d in ds]})
+            await log_notice(reminder_id, on=today, kind=NoticeType.MANUAL, recipients=0, ok=False, now=_stamp(now),
+                             error=f"rejection:{exc.code}")
+            continue
+        await db_service.db[C_DELIVERIES].update_many({"_id": {"$in": [d["_id"] for d in ds]}}, {"$set": {"notified": True}})
+        await log_notice(reminder_id, on=today, kind=NoticeType.MANUAL, recipients=count, ok=True, now=_stamp(now), error="rejection")
+        sent += 1
+    return {"sent": sent, "failed": failed}
+
+
+async def run_daily(now: datetime) -> dict:
+    """Job diario (lo dispara el cron del host, ADR-022 punto 9): envía el aviso que toca hoy a cada recordatorio.
+    Es idempotente: correrlo dos veces el mismo día no duplica correos (reserva de `last_notice_on`, R13). Un
+    recordatorio que falla no frena a los demás."""
+    today, hol = today_in_santiago(now), await holidays_set()
+    summary = {"date": today.isoformat(), "business_day": is_business_day(today, hol), "considered": 0, "sent": [],
+               "skipped": [], "failed": []}
+    docs = [d async for d in db_service.db[C_REMINDERS].find({"cancelled_at": None, "first_on": {"$lte": today.isoformat()}})]
+    for doc in docs:
+        rid = str(doc["_id"])
+        summary["considered"] += 1
+        open_exists = await db_service.db[C_DELIVERIES].find_one({"reminder_id": rid, "status": {"$in": ["pending", "rejected"]}}) is not None
+        last = doc.get("last_notice_on")
+        kind = notice_for(today, first=date.fromisoformat(doc["first_on"]), second=date.fromisoformat(doc["second_on"]),
+                          due=date.fromisoformat(doc["due_on"]), holidays=hol, last_notice_on=date.fromisoformat(last) if last else None,
+                          has_open=open_exists, cancelled=False)
+        if kind is None:
+            continue
+        try:
+            res = await send_notice(rid, kind, now)
+        except ReminderError as exc:
+            summary["failed"].append({"reminder_id": rid, "code": exc.code, "detail": exc.detail})
+            continue
+        (summary["sent"] if res["sent"] else summary["skipped"]).append({"reminder_id": rid, "type": kind.value})
+    return summary

@@ -324,6 +324,31 @@ REMINDERS_REAL_MONGO_URL=mongodb://localhost:27099 python -m pytest tests/test_B
 docker stop reminders-test-mongo
 ```
 
+### 4.2.2 Aviso diario de recordatorios y prueba del correo (ADR-022, S4)
+
+El aviso lo dispara **el cron del host** (no hay scheduler dentro del proceso: con dos workers correría dos veces):
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T backend python scripts/run_reminders_job.py
+```
+
+Imprime un resumen JSON (`date`, `business_day`, `considered`, `sent`, `skipped`, `failed`) y sale con `1` si algún
+recordatorio falló. Es **idempotente**: cada recordatorio reserva su correo del día antes de enviar, así que correrlo
+dos veces el mismo día no duplica nada, y un envío fallido devuelve la reserva y el siguiente intento lo reenvía. El
+propio job decide si hoy es día hábil (calendario y feriados de `reminder_holidays`, fecha de `America/Santiago`),
+así que es seguro correrlo todos los días. Crontab del host, por ejemplo a las 07:30 de lunes a viernes:
+
+```
+30 7 * * 1-5  cd /ruta/al/repo && docker compose -f docker-compose.prod.yml exec -T backend python scripts/run_reminders_job.py >> /var/log/reminders-job.log 2>&1
+```
+
+El correo sale por `mail_service` (`MAIL_MODE`, ADR-012 y ADR-017) y su enlace usa `PUBLIC_BASE_URL`. Para ver cómo
+llega **antes del primer aviso real**, sin tocar la base: `python scripts/send_test_notice.py persona@slepllanquihue.cl`
+(`--rechazo` para el de rechazo); el asunto lleva `[PRUEBA]`. Si un envío falla, `reminder_notice_log` guarda el
+código (`mail_timeout`, `mail_auth_failed`…) y, en un rechazo, el editor lo reintenta desde el panel. ⚠️ **NO
+VERIFICADO**: cuántos destinatarios admite un mismo mensaje por SMTP o Gmail y cómo se comporta con los alias del
+dominio; el tope propio es de 50 por recordatorio (`MAX_RECIPIENTS`). Se comprueba con un envío real.
+
 ### 4.3 Planilla origen
 
 `Documentacion/2026 - Directorio SLEP Llanquihue.xlsx` y `excel_details.txt` describen la

@@ -760,8 +760,7 @@ Toda ruta declara `require_access` (`test_BE73_role_matrix_for_every_role_route`
 `recordatorios` (`admin` / `editor` / `viewer`); las rutas de **destinatario** piden solo sesión y deciden por el
 correo del recordatorio. Un recordatorio que la persona no puede ver responde `404`, igual que uno inexistente. Los
 errores de negocio son `{"detail": {"code", "message", "detail"}}` con un `code` estable (reglas en
-`backend/app/reminders/REGLAS.md`). Modelo en `02` §9.9.4. **Falta (S4):** correo al crear con «enviar ahora», al
-rechazar y el aviso diario.
+`backend/app/reminders/REGLAS.md`). Modelo en `02` §9.9.4. El correo y el job diario (S4) están en `07` §4.2.2.
 
 | Método | Ruta | Quién | Respuesta |
 |---|---|---|---|
@@ -769,12 +768,14 @@ rechazar y el aviso diario.
 | GET | `/` | cualquier rol | `200` lista del panel, por vencimiento. Filtros `status`, `team`, `instrument`, `q` (escapado) |
 | GET | `/mine` | sesión | `200` los recordatorios activos donde su correo está en `to` o `cc` |
 | GET | `/{id}` | rol, o destinatario | `200` con `items[]` (`delivery_id`, `mdv_id`, `text`, `status`, `observation`), `days_left`, `status` derivado; `404` |
-| POST | `/` | `editor`+ | `201 {reminder, warnings[]}` (`external_domain`, `group_alias`). `404 indicator_not_found`; `409 mdv_taken`; `422` el resto (`first_not_after_today`, `*_not_business_day`, `mdv_required`, `invalid_drive_url`, `template_not_found`…) |
+| POST | `/` | `editor`+ | `201 {reminder, warnings[], notice?}` (`send_now: true` envía el primer correo; si falla, el recordatorio queda creado y `notice.sent` es `false`) (`external_domain`, `group_alias`). `404 indicator_not_found`; `409 mdv_taken`; `422` el resto (`first_not_after_today`, `*_not_business_day`, `mdv_required`, `invalid_drive_url`, `template_not_found`…) |
 | PATCH | `/{id}` | `editor`+ | `200 {reminder, warnings}`. Todo opcional; el indicador no cambia (`422`). `409 mdv_not_removable`, `reminder_cancelled` |
 | POST | `/{id}/cancel` | `editor`+ | `200`. Libera los MdV abiertos o en revisión |
 | POST | `/{id}/mark` | destinatario | Body `{delivery_ids[]}`. `200 {done[], failed[{delivery_id, code}]}`; `403 not_recipient`; `409` si ninguno pasó |
 | POST | `/{id}/approve` · `/reopen` | `editor`+ | Body `{delivery_ids[]}`. Mismo formato. `409 mdv_taken` al reabrir un MdV que otro recordatorio ya ocupa |
-| POST | `/{id}/reject` | `editor`+ | Body `{delivery_ids[], observation (5-300)}`. `422 observation_required` |
+| POST | `/{id}/reject` | `editor`+ | Body `{delivery_ids[], observation (5-300), template_id?}`. Avisa a **todos** los destinatarios y responde `{done, failed, notice: {sent, failed[]}}`: si el correo falla el rechazo queda guardado. `422 observation_required`, `template_not_found` (plantilla que no es de rechazo) |
+| POST | `/{id}/retry-rejection-notice` | `editor`+ | Reintenta el correo de los rechazos que no salieron: `{sent, failed[]}` |
+| POST | `/{id}/send-now` | `editor`+ | «Enviar ahora»: `200 {sent, type, recipients}`. Cuenta como el correo del día. `409 nothing_to_send`, `reminder_cancelled`; `502 mail_failed` (`detail` = código del envío) |
 | GET | `/catalog/summary` | cualquier rol | `{teams[{slug, name, indicators}], instruments[]}` |
 | GET | `/catalog/indicators?teams=a&teams=b` | `editor`+ | Indicadores ofrecidos con sus MdV (`held` si ya están en otro recordatorio) |
 | PATCH | `/indicators/{id}` · `/indicators/{id}/mdvs/{mdv_id}` | `admin` | Body `{name?, active?}`; `id` y claves no cambian; `422 nothing_to_update` |

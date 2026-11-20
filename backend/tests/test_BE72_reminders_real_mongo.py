@@ -205,3 +205,20 @@ async def test_BE72_default_template_switch_respects_the_unique_partial_index():
         assert made["warnings"] == ["no_note_block"]
         assert await db[C_TEMPLATES].count_documents({"kind": "aviso", "default": True}) == 1
         assert (await db[C_TEMPLATES].find_one({"kind": "aviso", "default": True}))["name"] == "Formal"
+
+
+async def test_BE72_R13_simultaneous_daily_jobs_send_one_mail_per_reminder(mailbox):
+    """Dos cron (o dos réplicas) corriendo a la vez: cada recordatorio recibe un solo correo ese día."""
+    from app.reminders import reminders_service as svc
+    async with real_db() as db:
+        await reminders_seed.apply(db, await reminders_seed.plan(db, now=NOW))
+        ind = await db.reminder_indicators.find_one({"legacy_id": 2})
+        tpl = str((await db[C_TEMPLATES].find_one({"kind": "aviso"}))["_id"])
+        for k in range(3):
+            await svc.create({"teams": ["gestion-de-personas"], "indicator_id": str(ind["_id"]), "mdv_ids": [ind["mdvs"][k]["id"]],
+                              "to": ["ana@slepllanquihue.cl"], "cc": [], "first_on": "2026-11-23", "second_on": "2026-12-03",
+                              "due_on": "2026-12-18", "drive_url": "https://drive.google.com/drive/folders/x",
+                              "template_id": tpl, "note": ""}, created_by="u", now=AWARE_NOW)
+        runs = await asyncio.gather(*[svc.run_daily(datetime(2026, 11, 23, 12, 0, tzinfo=__import__("datetime").timezone.utc)) for _ in range(8)])
+        assert sum(len(r["sent"]) for r in runs) == 3 and len(mailbox.messages) == 3
+        assert await db["reminder_notice_log"].count_documents({"ok": True}) == 3

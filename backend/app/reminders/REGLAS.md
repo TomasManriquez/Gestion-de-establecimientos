@@ -72,3 +72,14 @@ aplica con los datos guardados. Las marcadas **(propuesta)** no salieron de una 
 | R34 | Solo `admin` crea y edita plantillas y mantiene el catálogo y los feriados; el editor elige entre las plantillas activas. |
 | R35 | Un correo escrito a mano, de dominio permitido y fuera del directorio, se agrega como persona; uno de otro dominio no. |
 | R36 | Cancelar libera los MdV abiertos y en revisión; las aprobadas quedan. Los MdV quitados al editar quedan `cancelled` y reactivarlos reutiliza su entrega. |
+
+## Correo y job (S4)
+
+| ID | Regla |
+|---|---|
+| R37 | Un solo correo para todos: `Para` = `to`, `CC` = `cc`. La lista trae solo lo abierto (`pending`, `rejected`); lo rechazado lleva su observación. El botón apunta a `PUBLIC_BASE_URL/recordatorios/{id}`, sin secreto. |
+| R38 | Si el envío falla se devuelve la reserva del día (el cron reintenta), se deja en la bitácora con el código y se responde `mail_failed`. El job continúa con los demás recordatorios. |
+| R39 | El recordatorio sigue enviándose con su plantilla aunque esté inactiva; si la plantilla ya no existe, con la predeterminada del tipo. |
+| R40 | Rechazar guarda primero y avisa después, a **todos** los destinatarios, con la plantilla de rechazo: un correo por cada observación distinta. Si el correo falla el rechazo se conserva y `retry-rejection-notice` lo reintenta; una entrega vuelta a rechazar se avisa de nuevo. |
+| R41 | «Crear y enviar ahora» crea y envía como «enviar ahora» (R14); si el correo falla, el recordatorio queda creado. La primera fecha sigue siendo posterior a hoy (R18). |
+| R42 | El job es idempotente: dos ejecuciones simultáneas o repetidas el mismo día envían un solo correo por recordatorio (reserva atómica de `last_notice_on`). |

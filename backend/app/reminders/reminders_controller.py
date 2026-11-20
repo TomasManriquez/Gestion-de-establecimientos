@@ -40,6 +40,7 @@ _ERRORS = {
     "default_required": (_C, "Para quitar la predeterminada, elige otra"),
     "default_inactive": (_C, "La predeterminada no puede estar inactiva"),
     "template_kind_locked": (_U, "No se puede cambiar el tipo de una plantilla"),
+    "mail_failed": (status.HTTP_502_BAD_GATEWAY, "No se pudo enviar el correo; intenta de nuevo"),
 }
 
 
@@ -86,7 +87,10 @@ async def my_reminders(ctx: AccessContext = _ANY):
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_reminder(payload: ReminderCreate, ctx: AccessContext = _EDIT):
-    return await _run(svc.create(payload.model_dump(), created_by=ctx.user_id, now=_now()))
+    """Con `send_now` envía el primer correo al crear; si el correo falla, el recordatorio queda creado (`notice`)."""
+    body = payload.model_dump()
+    send_now = body.pop("send_now")
+    return await _run(svc.create(body, created_by=ctx.user_id, now=_now(), send_now=send_now))
 
 
 @router.patch("/{reminder_id}")
@@ -118,9 +122,22 @@ async def reopen(reminder_id: str, payload: DeliveryIds, ctx: AccessContext = _E
 
 @router.post("/{reminder_id}/reject")
 async def reject(reminder_id: str, payload: RejectBody, ctx: AccessContext = _EDIT):
-    """Rechaza con observación obligatoria. El correo a los destinatarios llega con el segmento S4."""
-    return await _run(svc.review(reminder_id, payload.delivery_ids, "reject", by=_email(ctx), now=_now(),
-                                 observation=payload.observation))
+    """Rechaza con observación obligatoria y avisa a todos los destinatarios. Si el correo falla el rechazo queda
+    guardado y `notice.failed` lo informa; se reintenta con `retry-rejection-notice`."""
+    return await _run(svc.reject(reminder_id, payload.delivery_ids, observation=payload.observation,
+                                 template_id=payload.template_id, by=_email(ctx), now=_now()))
+
+
+@router.post("/{reminder_id}/retry-rejection-notice")
+async def retry_rejection_notice(reminder_id: str, ctx: AccessContext = _EDIT):
+    """Reintenta el correo de los rechazos que no salieron."""
+    return await _run(svc.notify_rejections(reminder_id, _now()))
+
+
+@router.post("/{reminder_id}/send-now")
+async def send_now(reminder_id: str, ctx: AccessContext = _EDIT):
+    """«Enviar ahora»: sale aunque ya haya salido un aviso hoy, pero cuenta como el correo del día (R14)."""
+    return await _run(svc.send_notice(reminder_id, svc.NoticeType.MANUAL, _now()))
 
 
 # --------------------------------------------------------------------------------------------- catálogo

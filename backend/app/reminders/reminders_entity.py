@@ -133,6 +133,7 @@ class ReminderCreate(_Body):
     drive_url: str = Field(..., max_length=500)
     template_id: str = Field(..., max_length=40)
     note: str = Field(default="", max_length=1000)         # el límite real (300) lo aplica R21 con su código
+    send_now: bool = False                                  # «crear y enviar ahora»
 
     _dates = field_validator("first_on", "second_on", "due_on")(lambda cls, v: _iso(v))
 
