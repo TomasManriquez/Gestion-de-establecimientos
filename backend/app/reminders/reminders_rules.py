@@ -249,6 +249,7 @@ class IndicatorView:
     team_slugs: Tuple[str, ...]
     mdvs: Tuple[MdvView, ...]
     active: bool = True
+    instrument: str = ""             # sigla del instrumento (se copia al recordatorio)
 
     def offerable_mdvs(self) -> Tuple[MdvView, ...]:
         return tuple(m for m in self.mdvs if m.active)
@@ -440,6 +441,7 @@ class CleanReminder:
     template_id: str
     note: str
     warnings: Tuple[Tuple[str, str], ...] = field(default=())
+    instrument: str = ""
 
 
 def validate_new_reminder(draft: ReminderDraft, *, today: date, holidays: Set[date], indicator: Optional[IndicatorView],
@@ -460,4 +462,5 @@ def validate_new_reminder(draft: ReminderDraft, *, today: date, holidays: Set[da
         teams=teams, indicator_id=indicator.id, indicator_name=indicator.name,
         mdvs=tuple(MdvView(m, by_id[m].text) for m in mdv_ids),     # R24: copia del texto vigente
         recipients=recipients, first=draft.first, second=draft.second, due=draft.due,
-        drive_url=drive, template_id=draft.template_id, note=note, warnings=recipients.warnings)
+        drive_url=drive, template_id=draft.template_id, note=note, warnings=recipients.warnings,
+        instrument=indicator.instrument)

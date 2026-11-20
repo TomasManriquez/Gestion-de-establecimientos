@@ -1012,9 +1012,9 @@ concesión por unidad solo alcanza a quien ya la tenga. Nuevo arista `access →
 
 **Estado:** **aceptada** (2026-11-09; ampliada el 2026-11-19 con accesos, plantillas de correo y catálogo). Del
 módulo existen ✅ el soporte de varios destinatarios y CC en `mail_service` (`test_BE43_*`), las reglas puras y las
-plantillas (S1: `test_BE69_*`, `test_BE70_*`, `app/reminders/REGLAS.md`) y la persistencia atómica y la carga
-inicial (S2: `test_BE71_*`, `test_BE72_*`); lo demás (rutas, correo y job, interfaz) es `🧭 DISEÑO` hasta que se
-implemente y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
+plantillas (S1: `test_BE69_*`, `test_BE70_*`, `app/reminders/REGLAS.md`) la persistencia atómica y la carga
+inicial (S2: `test_BE71_*`, `test_BE72_*`) y la API con sus accesos (S3: `test_BE73_*`, `03` §8.8, `04` §9.3.1); lo
+demás (envío de correo y job diario, interfaz) es `🧭 DISEÑO` hasta que se implemente y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
 difieren. El diseño de pantallas acordado está en el canvas «Recordatorios — vista de gestión» (seguimiento,
 creación, entrega, rechazo y plantillas).
 

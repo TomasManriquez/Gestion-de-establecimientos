@@ -11,20 +11,26 @@ Garantías que descansan en la base de datos, no en una comprobación previa:
   - un recordatorio recibe como máximo un correo por día: reserva condicional sobre `last_notice_on` (R13/R14).
 No hay transacciones (Mongo en un solo nodo): la creación compensa a mano si falla a medias.
 """
+import re
 from datetime import date, datetime
-from typing import Dict, Iterable, List, Optional, Set
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from bson import ObjectId
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
+from app.config import settings
 from app.database.database_service import db_service
 from app.reminders.reminders_entity import (
-    C_DELIVERIES, C_REMINDERS, DeliveryStatus, NoticeType,
+    C_DELIVERIES, C_DIRECTORY, C_GROUPS, C_HOLIDAYS, C_INDICATORS, C_INSTRUMENTS, C_NOTICE_LOG, C_REMINDERS, C_TEAMS,
+    C_TEMPLATES, PLATFORM_ID, Action, DeliveryStatus, DirectoryKind, NoticeType, Role,
 )
 from app.reminders.reminders_rules import (
-    HOLDING_STATUSES, CleanReminder, ReminderError, check_reminder_not_cancelled, check_transition,
-    validate_observation,
+    HOLDING_STATUSES, RECIPIENT, REVIEWER, CleanReminder, IndicatorView, MdvView, ReminderDraft,
+    ReminderError, TemplateRef, business_days_left, can, can_mark, check_dates, check_drive_url, check_note,
+    check_reminder_not_cancelled, check_template_choice, check_transition, derive_status, normalize_recipients,
+    plan_mdv_changes, today_in_santiago, validate_new_reminder, validate_observation,
 )
+from app.reminders.reminders_templates import Block, TemplateData, validate_template
 
 S = DeliveryStatus
 
@@ -65,7 +71,7 @@ async def create_reminder(clean: CleanReminder, *, created_by: str, now: datetim
             raise ReminderError("mdv_taken")
         raise
     doc = {
-        "_id": reminder_id, "teams": list(clean.teams), "indicator_id": clean.indicator_id,
+        "_id": reminder_id, "teams": list(clean.teams), "instrument": clean.instrument, "indicator_id": clean.indicator_id,
         "indicator_name": clean.indicator_name, "mdvs": [{"id": m.id, "text": m.text} for m in clean.mdvs],
         "to": list(clean.recipients.to), "cc": list(clean.recipients.cc),
         "first_on": clean.first.isoformat(), "second_on": clean.second.isoformat(), "due_on": clean.due.isoformat(),
@@ -136,7 +142,537 @@ async def release_notice(reminder_id: str, today: date, previous: Optional[str])
 async def log_notice(reminder_id: str, *, on: date, kind: NoticeType, recipients: int, ok: bool, now: datetime,
                      error: str = "") -> None:
     """Bitácora de envíos (`reminder_notice_log`): solo agregado, nunca se edita."""
-    from app.reminders.reminders_entity import C_NOTICE_LOG
     await db_service.db[C_NOTICE_LOG].insert_one({
         "reminder_id": reminder_id, "on": on.isoformat(), "type": kind.value, "recipients": recipients,
         "ok": ok, "error": error, "at": now})
+
+
+# ======================================================================================= lecturas y formato
+
+def _plain(value):
+    """Convierte `ObjectId` a texto y `_id` a `id`, recursivamente, para responder JSON."""
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, dict):
+        return {("id" if k == "_id" else k): _plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    return value
+
+
+def _stamp(now: datetime) -> datetime:
+    """Las marcas de tiempo se guardan sin zona (UTC), como en el resto de la plataforma; el calendario usa la hora con zona."""
+    return now.replace(tzinfo=None) if now.tzinfo else now
+
+
+def _email(value: str) -> str:
+    return (value or "").strip().casefold()
+
+
+async def holidays_set() -> Set[date]:
+    return {date.fromisoformat(d["_id"]) async for d in db_service.db[C_HOLIDAYS].find({}, {"_id": 1})}
+
+
+async def _teams_by_slug() -> Dict[str, str]:
+    return {t["slug"]: t["name"] async for t in db_service.db[C_TEAMS].find({}, {"slug": 1, "name": 1})}
+
+
+async def _indicator_view(indicator_id: str) -> Optional[IndicatorView]:
+    oid = _oid(indicator_id)
+    doc = None if oid is None else await db_service.db[C_INDICATORS].find_one({"_id": oid})
+    if doc is None:
+        return None
+    inst = await db_service.db[C_INSTRUMENTS].find_one({"_id": _oid(doc.get("instrument_id"))}) if _oid(doc.get("instrument_id")) else None
+    return IndicatorView(str(doc["_id"]), doc["name"], tuple(doc.get("team_slugs", [])),
+                         tuple(MdvView(m["id"], m["text"], m.get("active", True)) for m in doc.get("mdvs", [])),
+                         doc.get("active", True), (inst or {}).get("abbr", ""))
+
+
+async def _template_ref(template_id: str) -> Optional[TemplateRef]:
+    oid = _oid(template_id)
+    doc = None if oid is None else await db_service.db[C_TEMPLATES].find_one({"_id": oid})
+    return None if doc is None else TemplateRef(str(doc["_id"]), doc["kind"], bool(doc.get("active")))
+
+
+async def _group_emails() -> Set[str]:
+    return {d["email"] async for d in db_service.db[C_DIRECTORY].find({"kind": DirectoryKind.GROUP.value}, {"email": 1})}
+
+
+async def _remember_emails(emails: Iterable[str], now: datetime) -> None:
+    """Un correo escrito a mano, de un dominio permitido y que no está en el directorio, se agrega como persona
+    para sugerirlo después (ADR-022, punto 6). Los de otro dominio no entran."""
+    domains = {d.casefold() for d in settings.ALLOWED_EMAIL_DOMAINS}
+    for e in emails:
+        if e.rpartition("@")[2] not in domains:
+            continue
+        if await db_service.db[C_DIRECTORY].find_one({"email": e}) is None:
+            try:
+                await db_service.db[C_DIRECTORY].insert_one({"email": e, "name": e.partition("@")[0], "kind": "persona",
+                                                             "created_at": now})
+            except DuplicateKeyError:
+                pass
+
+
+def _view(doc: dict, deliveries: List[dict], teams: Dict[str, str], holidays: Set[date], today: date) -> dict:
+    """Recordatorio como lo ve la API: con las entregas, el plazo en días hábiles y el estado derivado."""
+    by_mdv = {d["mdv_id"]: d for d in deliveries}
+    items = []
+    for m in doc.get("mdvs", []):
+        d = by_mdv.get(m["id"])
+        items.append({"delivery_id": str(d["_id"]) if d else None, "mdv_id": m["id"], "text": m["text"],
+                      "status": d["status"] if d else "cancelled", "observation": (d or {}).get("observation", "")})
+    statuses = [DeliveryStatus(i["status"]) for i in items]
+    due = date.fromisoformat(doc["due_on"])
+    left = business_days_left(today, due, holidays)
+    cancelled = bool(doc.get("cancelled_at"))
+    counts: Dict[str, int] = {}
+    for st in statuses:
+        counts[st.value] = counts.get(st.value, 0) + 1
+    return {"id": str(doc["_id"]), "instrument": doc.get("instrument", ""), "indicator_id": doc["indicator_id"],
+            "indicator_name": doc["indicator_name"], "teams": [{"slug": t, "name": teams.get(t, t)} for t in doc["teams"]],
+            "items": items, "counts": counts, "to": doc["to"], "cc": doc["cc"], "first_on": doc["first_on"],
+            "second_on": doc["second_on"], "due_on": doc["due_on"], "days_left": left,
+            "status": derive_status(statuses, cancelled=cancelled, days_left=left).value, "drive_url": doc["drive_url"],
+            "template_id": doc["template_id"], "note": doc["note"], "last_notice_on": doc.get("last_notice_on"),
+            "cancelled": cancelled, "created_by": doc["created_by"], "created_at": doc["created_at"]}
+
+
+async def _views(docs: List[dict], now: datetime) -> List[dict]:
+    if not docs:
+        return []
+    today, hol, teams = today_in_santiago(now), await holidays_set(), await _teams_by_slug()
+    ids = [str(d["_id"]) for d in docs]
+    grouped: Dict[str, List[dict]] = {}
+    async for d in db_service.db[C_DELIVERIES].find({"reminder_id": {"$in": ids}}):
+        grouped.setdefault(d["reminder_id"], []).append(d)
+    return [_view(d, grouped.get(str(d["_id"]), []), teams, hol, today) for d in docs]
+
+
+async def list_reminders(now: datetime, *, status: Optional[str] = None, team: Optional[str] = None,
+                         instrument: Optional[str] = None, q: Optional[str] = None) -> List[dict]:
+    """Panel: todos los recordatorios, del vencimiento más próximo al más lejano. `q` busca en el indicador."""
+    filt: dict = {}
+    if team:
+        filt["teams"] = team
+    if instrument:
+        filt["instrument"] = instrument
+    if q and q.strip():
+        filt["indicator_name"] = {"$regex": re.escape(q.strip()), "$options": "i"}        # D5: el texto se escapa
+    docs = [d async for d in db_service.db[C_REMINDERS].find(filt).sort("due_on", 1)]
+    views = await _views(docs, now)
+    return [v for v in views if not status or v["status"] == status]
+
+
+async def my_reminders(email: str, now: datetime) -> List[dict]:
+    """Lo que ve un destinatario: los recordatorios activos donde su correo está en `to` o `cc`."""
+    e = _email(email)
+    docs = [d async for d in db_service.db[C_REMINDERS].find(
+        {"$or": [{"to": e}, {"cc": e}], "cancelled_at": None}).sort("due_on", 1)]
+    return await _views(docs, now)
+
+
+async def get_reminder(reminder_id: str, now: datetime) -> Optional[dict]:
+    oid = _oid(reminder_id)
+    doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
+    return None if doc is None else (await _views([doc], now))[0]
+
+
+# ======================================================================================= recordatorios
+
+async def create(body: dict, *, created_by: str, now: datetime) -> dict:
+    """Crea un recordatorio validando todo el formulario (R16-R22, R24). Devuelve el recordatorio y las
+    advertencias (otro dominio, alias de grupo)."""
+    today, hol = today_in_santiago(now), await holidays_set()
+    draft = ReminderDraft(
+        teams=tuple(body["teams"]), indicator_id=body["indicator_id"], mdv_ids=tuple(body["mdv_ids"]),
+        to=tuple(body["to"]), cc=tuple(body.get("cc", [])), first=date.fromisoformat(body["first_on"]),
+        second=date.fromisoformat(body["second_on"]), due=date.fromisoformat(body["due_on"]),
+        drive_url=body["drive_url"], template_id=body["template_id"], note=body.get("note", ""))
+    clean = validate_new_reminder(
+        draft, today=today, holidays=hol, indicator=await _indicator_view(body["indicator_id"]),
+        held_mdvs=await held_mdvs(body["mdv_ids"]), template=await _template_ref(body["template_id"]),
+        allowed_domains=settings.ALLOWED_EMAIL_DOMAINS, group_emails=await _group_emails())
+    doc = await create_reminder(clean, created_by=created_by, now=_stamp(now))
+    await _remember_emails(clean.recipients.to + clean.recipients.cc, _stamp(now))
+    return {"reminder": await get_reminder(str(doc["_id"]), now),
+            "warnings": [{"code": c, "email": e} for c, e in clean.warnings]}
+
+
+async def _live_statuses(rid: str) -> Dict[str, DeliveryStatus]:
+    return {d["mdv_id"]: DeliveryStatus(d["status"]) async for d in db_service.db[C_DELIVERIES].find({"reminder_id": rid})}
+
+
+async def update(reminder_id: str, body: dict, *, by: str, now: datetime) -> dict:
+    """Edita un recordatorio (R23): destinatarios, fechas, plantilla, comentario, carpeta, y agregar o quitar MdV."""
+    stamp = _stamp(now)
+    oid = _oid(reminder_id)
+    doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
+    if doc is None:
+        raise ReminderError("not_found")
+    check_reminder_not_cancelled(bool(doc.get("cancelled_at")))
+    today, hol = today_in_santiago(now), await holidays_set()
+    fields: dict = {}
+    warnings: List[Tuple[str, str]] = []
+
+    if "to" in body or "cc" in body:
+        rec = normalize_recipients(body["to"] if body.get("to") is not None else doc["to"],
+                                   body["cc"] if body.get("cc") is not None else doc["cc"],
+                                   allowed_domains=settings.ALLOWED_EMAIL_DOMAINS, group_emails=await _group_emails())
+        fields["to"], fields["cc"], warnings = list(rec.to), list(rec.cc), list(rec.warnings)
+    dates = {k: body.get(k) or doc[k] for k in ("first_on", "second_on", "due_on")}
+    if any(body.get(k) for k in dates):
+        check_dates(date.fromisoformat(dates["first_on"]), date.fromisoformat(dates["second_on"]),
+                    date.fromisoformat(dates["due_on"]), today=today, holidays=hol,
+                    first_unchanged=dates["first_on"] == doc["first_on"], second_unchanged=dates["second_on"] == doc["second_on"])
+        fields.update(dates)
+    if body.get("drive_url") is not None:
+        fields["drive_url"] = check_drive_url(body["drive_url"])
+    if body.get("note") is not None:
+        fields["note"] = check_note(body["note"])
+    if body.get("template_id") is not None and body["template_id"] != doc["template_id"]:
+        check_template_choice(await _template_ref(body["template_id"]), "aviso")
+        fields["template_id"] = body["template_id"]
+
+    added: List[str] = []
+    if body.get("mdv_ids") is not None:
+        ind = await _indicator_view(doc["indicator_id"])
+        if ind is None:
+            raise ReminderError("indicator_not_found")
+        current = await _live_statuses(str(oid))
+        wanted = body["mdv_ids"]
+        new_ids = [m for m in wanted if current.get(m) in (None, DeliveryStatus.CANCELLED)]
+        plan = plan_mdv_changes(current, wanted, ind, await held_mdvs(new_ids))
+        texts = {m.id: m.text for m in ind.mdvs}
+        try:
+            for mdv_id in plan.add:
+                await _attach_mdv(str(oid), mdv_id, by, stamp, doc, texts)
+                added.append(mdv_id)
+        except ReminderError:
+            for mdv_id in added:                                                  # deshace lo agregado en esta llamada
+                await db_service.db[C_DELIVERIES].update_one(
+                    {"reminder_id": str(oid), "mdv_id": mdv_id, "status": "pending"},
+                    {"$set": {"status": "cancelled", "updated_at": stamp}, "$unset": {"holds": ""}})
+            raise
+        for mdv_id in plan.cancel:
+            res = await db_service.db[C_DELIVERIES].update_one(
+                {"reminder_id": str(oid), "mdv_id": mdv_id, "status": "pending"},
+                {"$set": {"status": "cancelled", "updated_at": stamp}, "$unset": {"holds": ""},
+                 "$push": {"history": {"from": "pending", "to": "cancelled", "by": by, "at": stamp, "note": ""}}})
+            if res.matched_count == 0:
+                raise ReminderError("mdv_not_removable", mdv_id)                  # alguien la marcó mientras tanto
+    if fields or added or body.get("mdv_ids") is not None:
+        fields["updated_at"] = stamp
+        await db_service.db[C_REMINDERS].update_one({"_id": oid}, {"$set": fields})
+    if "to" in fields:
+        await _remember_emails(fields["to"] + fields["cc"], stamp)
+    return {"reminder": await get_reminder(str(oid), now), "warnings": [{"code": c, "email": e} for c, e in warnings]}
+
+
+async def _attach_mdv(rid: str, mdv_id: str, by: str, now: datetime, doc: dict, texts: Dict[str, str]) -> None:
+    """Agrega un MdV a un recordatorio existente: reactiva su entrega cancelada o crea una nueva."""
+    col = db_service.db[C_DELIVERIES]
+    try:
+        existing = await col.find_one({"reminder_id": rid, "mdv_id": mdv_id})
+        if existing is not None:
+            await col.update_one({"_id": existing["_id"], "status": "cancelled"},
+                                 {"$set": {"status": "pending", "holds": True, "observation": "", "updated_at": now},
+                                  "$push": {"history": {"from": "cancelled", "to": "pending", "by": by, "at": now, "note": ""}}})
+        else:
+            await col.insert_one({"_id": ObjectId(), "reminder_id": rid, "mdv_id": mdv_id, "status": "pending",
+                                  "holds": True, "observation": "", "history": [], "created_at": now, "updated_at": now})
+    except DuplicateKeyError:
+        raise ReminderError("mdv_taken", mdv_id)
+    if not any(m["id"] == mdv_id for m in doc.get("mdvs", [])):
+        await db_service.db[C_REMINDERS].update_one({"_id": doc["_id"]}, {"$push": {"mdvs": {"id": mdv_id, "text": texts[mdv_id]}}})
+
+
+async def cancel(reminder_id: str, *, by: str, now: datetime) -> dict:
+    """Cancela el recordatorio: libera los MdV de sus entregas abiertas o en revisión. Las aprobadas quedan."""
+    stamp = _stamp(now)
+    oid = _oid(reminder_id)
+    doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
+    if doc is None:
+        raise ReminderError("not_found")
+    check_reminder_not_cancelled(bool(doc.get("cancelled_at")))
+    await db_service.db[C_REMINDERS].update_one({"_id": oid, "cancelled_at": None}, {"$set": {"cancelled_at": stamp, "updated_at": stamp}})
+    for st in HOLDING_STATUSES:
+        await db_service.db[C_DELIVERIES].update_many(
+            {"reminder_id": str(oid), "status": st.value},
+            {"$set": {"status": "cancelled", "updated_at": stamp}, "$unset": {"holds": ""},
+             "$push": {"history": {"from": st.value, "to": "cancelled", "by": by, "at": stamp, "note": "recordatorio cancelado"}}})
+    return await get_reminder(str(oid), now)
+
+
+# ======================================================================================= entregas
+
+async def _batch(reminder_id: str, delivery_ids: List[str], fn) -> dict:
+    done, failed = [], []
+    for did in dict.fromkeys(delivery_ids):
+        try:
+            await fn(did)
+            done.append(did)
+        except ReminderError as exc:
+            failed.append({"delivery_id": did, "code": exc.code})
+    return {"done": done, "failed": failed}
+
+
+async def _delivery_of(reminder_id: str, delivery_id: str) -> dict:
+    oid = _oid(delivery_id)
+    d = None if oid is None else await db_service.db[C_DELIVERIES].find_one({"_id": oid})
+    if d is None or d["reminder_id"] != reminder_id:
+        raise ReminderError("not_found")
+    return d
+
+
+async def mark(reminder_id: str, delivery_ids: List[str], *, email: str, now: datetime) -> dict:
+    """Un destinatario marca MdV como entregados (R04, R06). Un MdV que ya no se puede marcar no frena a los demás."""
+    oid = _oid(reminder_id)
+    doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
+    if doc is None or not can_mark(email, doc["to"], doc["cc"]):
+        raise ReminderError("not_recipient")
+    check_reminder_not_cancelled(bool(doc.get("cancelled_at")))
+
+    async def one(did: str):
+        d = await _delivery_of(reminder_id, did)
+        await transition_delivery(did, current=DeliveryStatus(d["status"]), target=DeliveryStatus.UNDER_REVIEW,
+                                  actor=RECIPIENT, by=_email(email), now=_stamp(now))
+    result = await _batch(reminder_id, delivery_ids, one)
+    if not result["done"] and result["failed"]:
+        raise ReminderError(result["failed"][0]["code"])
+    return result
+
+
+_REVIEW = {"approve": DeliveryStatus.APPROVED, "reject": DeliveryStatus.REJECTED, "reopen": DeliveryStatus.UNDER_REVIEW}
+
+
+async def review(reminder_id: str, delivery_ids: List[str], action: str, *, by: str, now: datetime,
+                 observation: Optional[str] = None) -> dict:
+    """Aprobar, rechazar o reabrir (R06, R07, R09). Rechazar valida la observación antes de cambiar nada."""
+    oid = _oid(reminder_id)
+    doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
+    if doc is None:
+        raise ReminderError("not_found")
+    check_reminder_not_cancelled(bool(doc.get("cancelled_at")))
+    target = _REVIEW[action]
+    note = validate_observation(observation) if action == "reject" else None
+
+    async def one(did: str):
+        d = await _delivery_of(reminder_id, did)
+        await transition_delivery(did, current=DeliveryStatus(d["status"]), target=target, actor=REVIEWER, by=_email(by),
+                                  now=_stamp(now), observation=note)
+    result = await _batch(reminder_id, delivery_ids, one)
+    if not result["done"] and result["failed"]:
+        raise ReminderError(result["failed"][0]["code"])
+    return result
+
+
+# ======================================================================================= catálogo
+
+async def catalog() -> dict:
+    """Equipos e instrumentos activos, para los filtros y el primer paso del formulario."""
+    db = db_service.db
+    teams = [t async for t in db[C_TEAMS].find({"active": True}).sort("name", 1)]
+    counts: Dict[str, int] = {}
+    async for i in db[C_INDICATORS].find({"active": True}, {"team_slugs": 1, "mdvs": 1}):
+        if any(m.get("active", True) for m in i.get("mdvs", [])):
+            for slug in i.get("team_slugs", []):
+                counts[slug] = counts.get(slug, 0) + 1
+    instruments = [i async for i in db[C_INSTRUMENTS].find({"active": True}).sort("abbr", 1)]
+    return {"teams": [{"slug": t["slug"], "name": t["name"], "indicators": counts.get(t["slug"], 0)} for t in teams],
+            "instruments": [{"id": str(i["_id"]), "abbr": i["abbr"], "name": i["name"]} for i in instruments]}
+
+
+async def offerable(team_slugs: List[str]) -> List[dict]:
+    """Indicadores que el formulario ofrece para esos equipos (R16), con los MdV ya cubiertos marcados (R17)."""
+    if not team_slugs:
+        return []
+    db = db_service.db
+    docs = [d async for d in db[C_INDICATORS].find({"active": True, "team_slugs": {"$in": team_slugs}}).sort("name", 1)]
+    docs = [d for d in docs if any(m.get("active", True) for m in d.get("mdvs", []))]
+    held = await held_mdvs([m["id"] for d in docs for m in d.get("mdvs", [])])
+    insts = {str(i["_id"]): i["abbr"] async for i in db[C_INSTRUMENTS].find({}, {"abbr": 1})}
+    return [{"id": str(d["_id"]), "name": d["name"], "instrument": insts.get(d.get("instrument_id"), ""),
+             "team_slugs": d.get("team_slugs", []),
+             "mdvs": [{"id": m["id"], "text": m["text"], "held": m["id"] in held} for m in d.get("mdvs", []) if m.get("active", True)]}
+            for d in docs]
+
+
+async def patch_indicator(indicator_id: str, *, name: Optional[str], active: Optional[bool]) -> dict:
+    oid = _oid(indicator_id)
+    fields = {k: v for k, v in (("name", name.strip() if name else None), ("active", active)) if v is not None}
+    if not fields:
+        raise ReminderError("nothing_to_update")
+    doc = None if oid is None else await db_service.db[C_INDICATORS].find_one_and_update({"_id": oid}, {"$set": fields})
+    if doc is None:
+        raise ReminderError("not_found")
+    return _plain(await db_service.db[C_INDICATORS].find_one({"_id": oid}))
+
+
+async def patch_mdv(indicator_id: str, mdv_id: str, *, name: Optional[str], active: Optional[bool]) -> dict:
+    oid = _oid(indicator_id)
+    if name is None and active is None:
+        raise ReminderError("nothing_to_update")
+    doc = None if oid is None else await db_service.db[C_INDICATORS].find_one({"_id": oid, "mdvs.id": mdv_id})
+    if doc is None:
+        raise ReminderError("not_found")
+    # Se reemplaza la lista de MdV completa (leer-modificar-escribir): es una operación rara del administrador y
+    # así no depende del operador posicional, que la base simulada de los tests no modela.
+    mdvs = [dict(m) for m in doc["mdvs"]]
+    for m in mdvs:
+        if m["id"] == mdv_id:
+            if name is not None:
+                m["text"] = name.strip()
+            if active is not None:
+                m["active"] = active
+    await db_service.db[C_INDICATORS].update_one({"_id": oid, "mdvs.id": mdv_id}, {"$set": {"mdvs": mdvs}})
+    return _plain(await db_service.db[C_INDICATORS].find_one({"_id": oid}))
+
+
+# ======================================================================================= directorio y grupos
+
+async def search_directory(q: str, limit: int = 8) -> List[dict]:
+    """Autocompletado: solo personas (los alias de grupo no se sugieren). `q` se escapa (D5)."""
+    text = (q or "").strip()
+    if not text:
+        return []
+    rx = {"$regex": re.escape(text), "$options": "i"}
+    cursor = db_service.db[C_DIRECTORY].find({"kind": DirectoryKind.PERSON.value, "$or": [{"name": rx}, {"email": rx}]}).sort("name", 1).limit(limit)
+    return [{"email": d["email"], "name": d["name"]} async for d in cursor]
+
+
+async def list_groups() -> List[dict]:
+    return [_plain(g) async for g in db_service.db[C_GROUPS].find({}).sort("name", 1)]
+
+
+async def create_group(name: str, emails: List[str], *, created_by: str, now: datetime) -> dict:
+    rec = normalize_recipients(emails, [], allowed_domains=settings.ALLOWED_EMAIL_DOMAINS, group_emails=set())
+    doc = {"_id": ObjectId(), "name": name.strip(), "name_key": name.strip().casefold(), "emails": list(rec.to),
+           "created_by": created_by, "created_at": _stamp(now)}
+    try:
+        await db_service.db[C_GROUPS].insert_one(doc)
+    except DuplicateKeyError:
+        raise ReminderError("name_taken")
+    return _plain(doc)
+
+
+async def delete_group(group_id: str) -> None:
+    oid = _oid(group_id)
+    res = None if oid is None else await db_service.db[C_GROUPS].delete_one({"_id": oid})
+    if res is None or res.deleted_count == 0:
+        raise ReminderError("not_found")
+
+
+async def remove_group_email(group_id: str, email: str) -> dict:
+    """Quitar un correo de un grupo es una acción aparte; no toca los recordatorios ya creados (ADR-022, punto 6)."""
+    oid = _oid(group_id)
+    doc = None if oid is None else await db_service.db[C_GROUPS].find_one({"_id": oid})
+    if doc is None:
+        raise ReminderError("not_found")
+    e = _email(email)
+    if e not in doc["emails"]:
+        raise ReminderError("not_found")
+    if len(doc["emails"]) == 1:
+        raise ReminderError("group_not_empty")
+    await db_service.db[C_GROUPS].update_one({"_id": oid}, {"$pull": {"emails": e}})
+    return _plain(await db_service.db[C_GROUPS].find_one({"_id": oid}))
+
+
+# ======================================================================================= plantillas
+
+def _template_data(body: dict) -> TemplateData:
+    return TemplateData(kind=body["kind"], name=body["name"], subject=body["subject"],
+                        blocks=tuple(Block(b["type"], b.get("value", "")) for b in body["blocks"]),
+                        active=body.get("active", True), default=body.get("default", False))
+
+
+async def list_templates(*, kind: Optional[str] = None, only_active: bool = False) -> List[dict]:
+    filt: dict = {}
+    if kind:
+        filt["kind"] = kind
+    if only_active:
+        filt["active"] = True
+    return [_plain(t) async for t in db_service.db[C_TEMPLATES].find(filt).sort([("kind", 1), ("name", 1)])]
+
+
+async def _set_default(kind: str, keep_id: Optional[ObjectId]) -> None:
+    """Deja una sola predeterminada por tipo: primero se quita a las otras (el índice no admite dos)."""
+    await db_service.db[C_TEMPLATES].update_many({"kind": kind, "default": True, "_id": {"$ne": keep_id}}, {"$set": {"default": False}})
+
+
+async def create_template(body: dict, *, by: str, now: datetime) -> dict:
+    t = _template_data(body)
+    warnings = validate_template(t)
+    if t.default and not t.active:
+        raise ReminderError("default_inactive", t.kind)
+    oid = ObjectId()
+    doc = {"_id": oid, "kind": t.kind, "name": t.name.strip(), "name_key": t.name.strip().casefold(), "subject": t.subject.strip(),
+           "blocks": [{"type": b.type, "value": b.value} for b in t.blocks], "active": t.active, "default": False,
+           "created_by": by, "created_at": _stamp(now), "updated_at": _stamp(now)}
+    try:
+        await db_service.db[C_TEMPLATES].insert_one(doc)
+    except DuplicateKeyError:
+        raise ReminderError("name_taken")
+    if t.default:
+        await _set_default(t.kind, oid)
+        await db_service.db[C_TEMPLATES].update_one({"_id": oid}, {"$set": {"default": True}})
+    return {"template": _plain(await db_service.db[C_TEMPLATES].find_one({"_id": oid})), "warnings": list(warnings)}
+
+
+async def update_template(template_id: str, body: dict, *, now: datetime) -> dict:
+    oid = _oid(template_id)
+    cur = None if oid is None else await db_service.db[C_TEMPLATES].find_one({"_id": oid})
+    if cur is None:
+        raise ReminderError("not_found")
+    t = _template_data(body)
+    if t.kind != cur["kind"]:
+        raise ReminderError("template_kind_locked")
+    warnings = validate_template(t)
+    if cur.get("default") and not t.default:
+        raise ReminderError("default_required", t.kind)                       # para quitarla se elige otra predeterminada
+    if (t.default or cur.get("default")) and not t.active:
+        raise ReminderError("default_inactive", t.kind)
+    fields = {"name": t.name.strip(), "name_key": t.name.strip().casefold(), "subject": t.subject.strip(),
+              "blocks": [{"type": b.type, "value": b.value} for b in t.blocks], "active": t.active, "updated_at": _stamp(now)}
+    if t.default and not cur.get("default"):
+        await _set_default(t.kind, oid)
+        fields["default"] = True
+    try:
+        await db_service.db[C_TEMPLATES].update_one({"_id": oid}, {"$set": fields})
+    except DuplicateKeyError:
+        raise ReminderError("name_taken")
+    return {"template": _plain(await db_service.db[C_TEMPLATES].find_one({"_id": oid})), "warnings": list(warnings)}
+
+
+# ======================================================================================= feriados
+
+async def list_holidays() -> List[dict]:
+    return [{"date": d["_id"], "name": d.get("name", "")} async for d in db_service.db[C_HOLIDAYS].find({}).sort("_id", 1)]
+
+
+async def add_holiday(day: str, name: str) -> dict:
+    try:
+        await db_service.db[C_HOLIDAYS].insert_one({"_id": day, "name": name.strip()})
+    except DuplicateKeyError:
+        raise ReminderError("name_taken")
+    return {"date": day, "name": name.strip()}
+
+
+async def remove_holiday(day: str) -> None:
+    res = await db_service.db[C_HOLIDAYS].delete_one({"_id": day})
+    if res.deleted_count == 0:
+        raise ReminderError("not_found")
+
+
+# ======================================================================================= acceso
+
+def role_of(user: dict) -> Optional[str]:
+    """Rol de la persona en la plataforma `recordatorios`, o `None` si no tiene concesión."""
+    entry = next((a for a in user.get("access", []) if a.get("platform_id") == PLATFORM_ID), None)
+    return entry.get("role") if entry else None
+
+
+def context(user: dict) -> dict:
+    """Lo que la interfaz necesita saber de quien consulta: su rol y qué acciones le corresponden."""
+    role = role_of(user)
+    return {"role": role if role in {r.value for r in Role} else None,
+            "actions": [a.value for a in Action if can(role, a)]}

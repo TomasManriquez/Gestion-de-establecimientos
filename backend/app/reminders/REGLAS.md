@@ -61,3 +61,14 @@ aplica con los datos guardados. Las marcadas **(propuesta)** no salieron de una 
 | R28 | Por tipo, exactamente una predeterminada y activa; para desactivarla primero se elige otra. |
 | R29 | Todo texto y todo dato se escapa; el asunto queda en una línea; `nota` se omite si no hay comentario; los rechazados llevan su observación; el botón apunta a `/recordatorios/{id}`. |
 | R30 | `{dias_habiles}`, `{plazo}` y `{vencimiento}` se calculan **en cada envío**, no al crear. |
+
+## API (S3)
+
+| ID | Regla |
+|---|---|
+| R31 | Un recordatorio que la persona no puede ver (R03) responde `404`, igual que uno inexistente. `/mine` lista los activos donde su correo está en `to` o `cc`. |
+| R32 | Marcar es por lote: lo que ya no se puede marcar se informa en `failed` y no frena al resto; si nada pasó, el error es el del primero. Las entregas deben ser del recordatorio de la URL. |
+| R33 | Aprobar, rechazar y reabrir tienen el mismo formato de lote; rechazar valida la observación **antes** de cambiar nada. |
+| R34 | Solo `admin` crea y edita plantillas y mantiene el catálogo y los feriados; el editor elige entre las plantillas activas. |
+| R35 | Un correo escrito a mano, de dominio permitido y fuera del directorio, se agrega como persona; uno de otro dominio no. |
+| R36 | Cancelar libera los MdV abiertos y en revisión; las aprobadas quedan. Los MdV quitados al editar quedan `cancelled` y reactivarlos reutiliza su entrega. |

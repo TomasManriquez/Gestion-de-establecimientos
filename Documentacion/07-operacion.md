@@ -319,7 +319,7 @@ los índices únicos. La plataforma se concede a cada persona desde Usuarios.
 **Prueba de concurrencia contra un MongoDB real** (se salta sin uno; `tests/test_BE72_*`):
 
 ```bash
-docker run -d --rm --name reminders-test-mongo -p 27099:27017 mongo:7.0
+docker run -d --rm --ulimit nofile=65536:65536 --name reminders-test-mongo -p 27099:27017 mongo:7.0
 REMINDERS_REAL_MONGO_URL=mongodb://localhost:27099 python -m pytest tests/test_BE72_reminders_real_mongo.py
 docker stop reminders-test-mongo
 ```

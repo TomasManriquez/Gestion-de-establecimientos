@@ -297,6 +297,8 @@ class FakeCollection:
         self.calls.append("insert_one")
         doc = copy.deepcopy(doc)
         doc.setdefault("_id", ObjectId())
+        if any(other["_id"] == doc["_id"] for other in self.docs):          # como Mongo: `_id` es único siempre
+            raise DuplicateKeyError(f"E11000 duplicate key error collection: {self.name} index: _id_")
         self._check_unique(doc)
         self.docs.append(doc)
         return SimpleNamespace(inserted_id=doc["_id"])

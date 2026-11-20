@@ -78,7 +78,7 @@ son correctas *a esta escala* y dejan de serlo un orden de magnitud más arriba.
 | Configurar el correo de invitaciones (SMTP; alternativa Gmail API) | `07` §9, ADR-017 |
 | Entender la app móvil instalable (PWA) y el modo offline | `06` ADR-020, `01` §8, `07` §12 |
 | Proteger un recurso por unidad o persona (portal, bóveda, vistas por unidad) — ✅ fases 1-4 (concesiones por persona y por unidad, bóveda, portal); `manage` y vistas por unidad 🧭 | `06` ADR-021, `03` §8.5-8.7 |
-| Entender el módulo de recordatorios de medios de verificación — ADR-022 aceptada; reglas y persistencia ✅ (S1-S2), rutas e interfaz 🧭 | `06` ADR-022, brief `09` |
+| Entender el módulo de recordatorios de medios de verificación — ADR-022 aceptada; reglas, persistencia y API ✅ (S1-S3), correo, job e interfaz 🧭 | `06` ADR-022, brief `09` |
 
 ---
 

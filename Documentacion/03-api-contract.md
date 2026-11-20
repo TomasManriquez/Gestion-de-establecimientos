@@ -753,3 +753,36 @@ listas. Modelo en `02` §9.9.3.
 | DELETE | `…/resources/{id}/cover` | `200` el recurso con `has_cover: false`. Mismas reglas que `PUT` |
 
 La restricción gobierna quién ve el **enlace**: no protege la planilla o el informe externo (ADR-021 §5).
+
+### 8.8 ✅ `/api/v1/reminders` — recordatorios de medios de verificación (ADR-022, S3)
+
+Toda ruta declara `require_access` (`test_BE73_role_matrix_for_every_role_route`). Con rol de la plataforma
+`recordatorios` (`admin` / `editor` / `viewer`); las rutas de **destinatario** piden solo sesión y deciden por el
+correo del recordatorio. Un recordatorio que la persona no puede ver responde `404`, igual que uno inexistente. Los
+errores de negocio son `{"detail": {"code", "message", "detail"}}` con un `code` estable (reglas en
+`backend/app/reminders/REGLAS.md`). Modelo en `02` §9.9.4. **Falta (S4):** correo al crear con «enviar ahora», al
+rechazar y el aviso diario.
+
+| Método | Ruta | Quién | Respuesta |
+|---|---|---|---|
+| GET | `/context` | sesión | `{role, actions[]}`; sin concesión `{role: null, actions: []}` |
+| GET | `/` | cualquier rol | `200` lista del panel, por vencimiento. Filtros `status`, `team`, `instrument`, `q` (escapado) |
+| GET | `/mine` | sesión | `200` los recordatorios activos donde su correo está en `to` o `cc` |
+| GET | `/{id}` | rol, o destinatario | `200` con `items[]` (`delivery_id`, `mdv_id`, `text`, `status`, `observation`), `days_left`, `status` derivado; `404` |
+| POST | `/` | `editor`+ | `201 {reminder, warnings[]}` (`external_domain`, `group_alias`). `404 indicator_not_found`; `409 mdv_taken`; `422` el resto (`first_not_after_today`, `*_not_business_day`, `mdv_required`, `invalid_drive_url`, `template_not_found`…) |
+| PATCH | `/{id}` | `editor`+ | `200 {reminder, warnings}`. Todo opcional; el indicador no cambia (`422`). `409 mdv_not_removable`, `reminder_cancelled` |
+| POST | `/{id}/cancel` | `editor`+ | `200`. Libera los MdV abiertos o en revisión |
+| POST | `/{id}/mark` | destinatario | Body `{delivery_ids[]}`. `200 {done[], failed[{delivery_id, code}]}`; `403 not_recipient`; `409` si ninguno pasó |
+| POST | `/{id}/approve` · `/reopen` | `editor`+ | Body `{delivery_ids[]}`. Mismo formato. `409 mdv_taken` al reabrir un MdV que otro recordatorio ya ocupa |
+| POST | `/{id}/reject` | `editor`+ | Body `{delivery_ids[], observation (5-300)}`. `422 observation_required` |
+| GET | `/catalog/summary` | cualquier rol | `{teams[{slug, name, indicators}], instruments[]}` |
+| GET | `/catalog/indicators?teams=a&teams=b` | `editor`+ | Indicadores ofrecidos con sus MdV (`held` si ya están en otro recordatorio) |
+| PATCH | `/indicators/{id}` · `/indicators/{id}/mdvs/{mdv_id}` | `admin` | Body `{name?, active?}`; `id` y claves no cambian; `422 nothing_to_update` |
+| GET | `/directory?q=` | `editor`+ | Hasta 8 personas (nunca alias de grupo); `q` escapado |
+| GET · POST | `/groups` | `editor`+ | Grupos compartidos. `409 name_taken`; `422 invalid_email` |
+| DELETE | `/groups/{id}` · `/groups/{id}/emails/{email}` | `editor`+ | `204` · `200` el grupo; `409 group_not_empty` |
+| GET | `/templates?kind=` | `editor`+ | El editor ve solo las activas; el administrador, todas |
+| POST · PUT | `/templates` · `/templates/{id}` | `admin` | `{kind, name, subject, blocks[], active, default}` → `{template, warnings[]}` (`no_note_block` = sin bloque de comentario). `422 unknown_variable`, `template_missing_mdvs`, `template_missing_button`; `409 name_taken`, `default_required`, `default_inactive` |
+| GET | `/holidays` | cualquier rol | `200` |
+| POST · DELETE | `/holidays` · `/holidays/{fecha}` | `admin` | `201` · `204`; `409`/`404` |
+

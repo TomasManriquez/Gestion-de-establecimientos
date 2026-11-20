@@ -4,7 +4,11 @@ Solo enum, constantes y tipos: sin db_service, sin fastapi y sin lógica (`01-ar
 Las reglas viven en `reminders_rules.py` y la presentación del correo en `reminders_templates.py`.
 Los modelos de entrada y salida de la API se agregan con el controller (segmento S3).
 """
+from datetime import date
 from enum import Enum
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 PLATFORM_ID = "recordatorios"
 TIMEZONE = "America/Santiago"
@@ -101,3 +105,88 @@ class BlockType(str, Enum):
 # Un correo va a todos los destinatarios a la vez: no hay variable con el nombre de una persona ni de un equipo;
 # el saludo es genérico («Estimados(as):»).
 TEMPLATE_VARIABLES = ("instrumento", "indicador", "vencimiento", "dias_habiles", "plazo")
+
+
+# ---------------------------------------------------------------------------------------- cuerpos de la API
+
+def _iso(v: str) -> str:
+    try:
+        date.fromisoformat(v)
+    except (TypeError, ValueError):
+        raise ValueError("debe ser una fecha ISO válida (AAAA-MM-DD)")
+    return v
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class ReminderCreate(_Body):
+    teams: List[str] = Field(..., max_length=20)
+    indicator_id: str = Field(..., max_length=40)
+    mdv_ids: List[str] = Field(..., max_length=40)
+    to: List[str] = Field(..., max_length=60)
+    cc: List[str] = Field(default_factory=list, max_length=60)
+    first_on: str
+    second_on: str
+    due_on: str
+    drive_url: str = Field(..., max_length=500)
+    template_id: str = Field(..., max_length=40)
+    note: str = Field(default="", max_length=1000)         # el límite real (300) lo aplica R21 con su código
+
+    _dates = field_validator("first_on", "second_on", "due_on")(lambda cls, v: _iso(v))
+
+
+class ReminderUpdate(_Body):
+    """Todo opcional. El indicador no se puede cambiar (R23)."""
+    mdv_ids: Optional[List[str]] = Field(None, max_length=40)
+    to: Optional[List[str]] = Field(None, max_length=60)
+    cc: Optional[List[str]] = Field(None, max_length=60)
+    first_on: Optional[str] = None
+    second_on: Optional[str] = None
+    due_on: Optional[str] = None
+    drive_url: Optional[str] = Field(None, max_length=500)
+    template_id: Optional[str] = Field(None, max_length=40)
+    note: Optional[str] = Field(None, max_length=1000)
+
+    _dates = field_validator("first_on", "second_on", "due_on")(lambda cls, v: v if v is None else _iso(v))
+
+
+class DeliveryIds(_Body):
+    delivery_ids: List[str] = Field(..., min_length=1, max_length=40)
+
+
+class RejectBody(DeliveryIds):
+    observation: str = Field(..., max_length=1000)          # el rango real (5-300) lo aplica R07 con su código
+    template_id: Optional[str] = Field(None, max_length=40)
+
+
+class CatalogPatch(_Body):
+    name: Optional[str] = Field(None, min_length=1, max_length=300)
+    active: Optional[bool] = None
+
+
+class GroupBody(_Body):
+    name: str = Field(..., min_length=1, max_length=60)
+    emails: List[str] = Field(..., min_length=1, max_length=60)
+
+
+class BlockBody(_Body):
+    type: str = Field(..., max_length=20)
+    value: str = Field(default="", max_length=1000)
+
+
+class TemplateBody(_Body):
+    kind: str = Field(..., max_length=20)
+    name: str = Field(..., max_length=100)
+    subject: str = Field(..., max_length=300)
+    blocks: List[BlockBody] = Field(..., max_length=40)
+    active: bool = True
+    default: bool = False
+
+
+class HolidayBody(_Body):
+    date: str
+    name: str = Field(default="", max_length=100)
+
+    _date = field_validator("date")(lambda cls, v: _iso(v))

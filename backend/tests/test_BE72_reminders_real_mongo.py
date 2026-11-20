@@ -4,11 +4,13 @@ La base simulada (`fake_mongo.py`) ejecuta una operación a la vez, así que no 
 parcial ni el filtro por estado resistan peticiones simultáneas. Estas pruebas necesitan un Mongo real y se
 saltan si no hay uno. Para correrlas:
 
-    docker run -d --rm --name reminders-test-mongo -p 27099:27017 mongo:7.0
+    docker run -d --rm --ulimit nofile=65536:65536 --name reminders-test-mongo -p 27099:27017 mongo:7.0
     REMINDERS_REAL_MONGO_URL=mongodb://localhost:27099 python -m pytest tests/test_BE72_reminders_real_mongo.py
     docker stop reminders-test-mongo
 
-Cada prueba usa una base propia (`rem_test_<id>`) que borra al terminar.
+Cada prueba usa una base propia (`rem_test_<id>`) que borra al terminar. `--ulimit nofile` es necesario: cada base
+lleva ~25 colecciones con índices y mongod difiere el cierre de los archivos de una base borrada; con el límite
+bajo por defecto de algunos Docker (WSL) mongod se cae (`WT error 24`, «Too many open files») en la 10.ª prueba.
 """
 import asyncio
 import os
@@ -145,3 +147,61 @@ async def test_BE72_seed_loads_into_a_real_database_twice_without_duplicating():
         assert counts == [7, 10, 107, 314, 9, 2]
         assert (await reminders_seed.plan(db, now=NOW)).total == 0
         assert await db.platforms.count_documents({"_id": "recordatorios"}) == 1
+
+
+# ----- los flujos del service (S3) con la semántica de Mongo de verdad: regex, $pull, índices parciales -----
+
+AWARE_NOW = datetime(2026, 11, 20, 12, 0, tzinfo=__import__("datetime").timezone.utc)
+
+
+async def test_BE72_service_flows_behave_the_same_on_a_real_database():
+    from app.reminders import reminders_service as svc
+    async with real_db() as db:
+        await reminders_seed.apply(db, await reminders_seed.plan(db, now=NOW))
+        ind = await db.reminder_indicators.find_one({"legacy_id": 2})
+        mdvs = [m["id"] for m in ind["mdvs"]]
+        tpl = str((await db[C_TEMPLATES].find_one({"kind": "aviso"}))["_id"])
+        body = {"teams": ["gestion-de-personas"], "indicator_id": str(ind["_id"]), "mdv_ids": mdvs[:3],
+                "to": ["ana@slepllanquihue.cl"], "cc": [], "first_on": "2026-11-23", "second_on": "2026-12-03",
+                "due_on": "2026-12-18", "drive_url": "https://drive.google.com/drive/folders/x", "template_id": tpl, "note": ""}
+        rem = (await svc.create(body, created_by="u1", now=AWARE_NOW))["reminder"]
+        assert rem["status"] == "pending" and rem["days_left"] == 19
+        ids = [i["delivery_id"] for i in rem["items"]]
+        assert (await svc.mark(rem["id"], ids, email="Ana@slepllanquihue.cl", now=AWARE_NOW))["done"] == ids
+        assert (await svc.review(rem["id"], ids[:1], "approve", by="e@slepllanquihue.cl", now=AWARE_NOW))["done"] == ids[:1]
+        assert (await svc.review(rem["id"], ids[1:], "reject", by="e@slepllanquihue.cl", now=AWARE_NOW, observation="Falta firma"))["done"] == ids[1:]
+        got = await svc.get_reminder(rem["id"], AWARE_NOW)
+        assert [i["status"] for i in got["items"]] == ["approved", "rejected", "rejected"] and got["status"] == "pending"
+        assert [r["id"] for r in await svc.my_reminders("ANA@slepllanquihue.cl", AWARE_NOW)] == [rem["id"]]
+        assert [r["id"] for r in await svc.list_reminders(AWARE_NOW, q="inducción")] == [rem["id"]]
+        assert await svc.list_reminders(AWARE_NOW, q=".*") == []                              # el texto se escapa
+        # editar: quitar un MdV pendiente es imposible aquí (están rechazados); agregar el cuarto sí
+        up = await svc.update(rem["id"], {"mdv_ids": mdvs[:4]}, by="e", now=AWARE_NOW)
+        assert [i["status"] for i in up["reminder"]["items"]][-1] == "pending"
+        # catálogo
+        await svc.patch_mdv(str(ind["_id"]), mdvs[3], name="Renombrado", active=None)
+        assert (await db.reminder_indicators.find_one({"_id": ind["_id"]}))["mdvs"][3]["text"] == "Renombrado"
+        assert (await svc.get_reminder(rem["id"], AWARE_NOW))["items"][3]["text"] != "Renombrado"       # R24
+        # grupos: $pull
+        g = await svc.create_group("Jefaturas", ["a@slepllanquihue.cl", "b@slepllanquihue.cl"], created_by="u", now=AWARE_NOW)
+        assert (await svc.remove_group_email(g["id"], "A@slepllanquihue.cl"))["emails"] == ["b@slepllanquihue.cl"]
+        # directorio: solo personas
+        await db.reminder_directory.insert_one({"email": "zz.persona@slepllanquihue.cl", "name": "Zeta Persona", "kind": "persona"})
+        await db.reminder_directory.insert_one({"email": "zz.alias@slepllanquihue.cl", "name": "Zeta Alias", "kind": "grupo"})
+        assert [d["email"] for d in await svc.search_directory("zeta")] == ["zz.persona@slepllanquihue.cl"]
+        # cancelar libera los MdV
+        await svc.cancel(rem["id"], by="e", now=AWARE_NOW)
+        assert await db[C_DELIVERIES].count_documents({"holds": True}) == 0
+        assert (await svc.create(body, created_by="u2", now=AWARE_NOW))["reminder"]["status"] == "pending"
+
+
+async def test_BE72_default_template_switch_respects_the_unique_partial_index():
+    from app.reminders import reminders_service as svc
+    async with real_db() as db:
+        await reminders_seed.apply(db, await reminders_seed.plan(db, now=NOW))
+        t = {"kind": "aviso", "name": "Formal", "subject": "{indicador}", "active": True, "default": True,
+             "blocks": [{"type": "medios", "value": ""}, {"type": "boton", "value": "Ir"}]}
+        made = await svc.create_template(t, by="a", now=AWARE_NOW)
+        assert made["warnings"] == ["no_note_block"]
+        assert await db[C_TEMPLATES].count_documents({"kind": "aviso", "default": True}) == 1
+        assert (await db[C_TEMPLATES].find_one({"kind": "aviso", "default": True}))["name"] == "Formal"
