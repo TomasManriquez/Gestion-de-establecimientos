@@ -1,0 +1,150 @@
+/**
+ * reminders.js — lógica PURA del seguimiento de recordatorios (ADR-022): estados, conteos, filtros y fechas.
+ * No toca la red ni el DOM, así que se prueba sin montar nada (test_FE28_*). Los estados y plazos los calcula el
+ * backend (`derive_status`, `business_days_left`); aquí solo se agrupan y se muestran.
+ */
+
+/** Estados de un medio de verificación (MdV) dentro de un recordatorio. `dot` y `text` son clases de Tailwind. */
+export const ITEM_STATES = {
+  approved: { label: 'Aprobado', dot: 'bg-success', text: 'text-success', color: '#0a7a56' },
+  under_review: { label: 'Por revisar', dot: 'bg-slep-blue', text: 'text-[#0b5f99]', color: '#0872b8' },
+  rejected: { label: 'Rechazado', dot: 'bg-rose-700', text: 'text-rose-800', color: '#be123c' },
+  pending: { label: 'Pendiente', dot: 'bg-[#9fb3c4]', text: 'text-slate-600', color: '#9fb3c4' },
+};
+/** Orden de las barras y de las listas: primero lo resuelto, al final lo que falta. */
+export const ITEM_ORDER = ['approved', 'under_review', 'rejected', 'pending'];
+
+/** Estado derivado del recordatorio (lo entrega el backend). */
+export const REMINDER_STATES = {
+  alert: { label: 'En alerta', dot: 'bg-rose-700', text: 'text-rose-800', color: '#be123c' },
+  pending: { label: 'Pendiente', dot: 'bg-[#7d93a6]', text: 'text-slate-600', color: '#7d93a6' },
+  review: { label: 'En revisión', dot: 'bg-slep-blue', text: 'text-[#0b5f99]', color: '#0872b8' },
+  done: { label: 'Cumplido', dot: 'bg-success', text: 'text-success', color: '#0a7a56' },
+  cancelled: { label: 'Cancelado', dot: 'bg-slate-400', text: 'text-slate-600', color: '#94a3b8' },
+};
+
+export const TABS = [
+  { key: 'all', label: 'Todos' },
+  { key: 'alert', label: 'En alerta' },
+  { key: 'pending', label: 'Pendientes' },
+  { key: 'review', label: 'En revisión' },
+  { key: 'done', label: 'Cumplidos' },
+  { key: 'cancelled', label: 'Cancelados' },
+];
+
+/** Días hábiles que abarca la línea de tiempo y los que forman la zona de alerta (mismo 5 que el backend). */
+export const TIMELINE_DAYS = 34;
+export const ALERT_DAYS = 5;
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre',
+  'noviembre', 'diciembre'];
+
+/** "2026-12-18" → "18 de diciembre". Se arma a mano para no depender de la zona horaria ni de Intl. */
+export function formatDueDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
+  if (!m) return '—';
+  return `${Number(m[3])} de ${MONTHS[Number(m[2]) - 1]}`;
+}
+
+/** Plazo en días hábiles: «Vence hoy», «Vence en 4 d. hábiles», «Venció hace 2 d. hábiles». */
+export function dueText(daysLeft) {
+  if (daysLeft === 0) return 'Vence hoy';
+  if (daysLeft > 0) return `Vence en ${daysLeft} d. hábiles`;
+  return `Venció hace ${-daysLeft} d. hábiles`;
+}
+
+/** Los recordatorios cancelados no cuentan en el resumen, los gráficos ni la pestaña «Todos». */
+export const isLive = (reminder) => reminder.status !== 'cancelled';
+
+/** Estados de los MdV de un recordatorio, sin los cancelados (quitados al editar). */
+export const liveItems = (reminder) => reminder.items.filter((i) => i.status !== 'cancelled');
+
+const emptyCounts = () => ({ approved: 0, under_review: 0, rejected: 0, pending: 0 });
+
+/** Conteo de MdV por estado de uno o varios recordatorios. */
+export function countItems(reminders) {
+  const counts = emptyCounts();
+  reminders.forEach((r) => liveItems(r).forEach((i) => { if (i.status in counts) counts[i.status] += 1; }));
+  return counts;
+}
+
+/** Resumen de la tarjeta superior: entregados = aprobados + por revisar. */
+export function summarize(reminders) {
+  const live = reminders.filter(isLive);
+  const counts = countItems(live);
+  const total = ITEM_ORDER.reduce((n, k) => n + counts[k], 0);
+  return {
+    reminders: live.length,
+    alerts: live.filter((r) => r.status === 'alert').length,
+    counts,
+    total,
+    delivered: counts.approved + counts.under_review,
+  };
+}
+
+/** Avance por equipo: cada recordatorio cuenta para todos sus equipos. Ordenado por nombre. */
+export function teamProgress(reminders) {
+  const byTeam = new Map();
+  reminders.filter(isLive).forEach((r) => r.teams.forEach((t) => {
+    if (!byTeam.has(t.slug)) byTeam.set(t.slug, { slug: t.slug, name: t.name, reminders: [] });
+    byTeam.get(t.slug).reminders.push(r);
+  }));
+  return [...byTeam.values()]
+    .map(({ slug, name, reminders: list }) => {
+      const counts = countItems(list);
+      const total = ITEM_ORDER.reduce((n, k) => n + counts[k], 0);
+      return { slug, name, counts, total, done: counts.approved + counts.under_review };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/** Filtros de la tabla: equipo (slug) e instrumento (sigla); 'all' no filtra. */
+export function applyFilters(reminders, { team = 'all', instrument = 'all' } = {}) {
+  return reminders.filter((r) => (team === 'all' || r.teams.some((t) => t.slug === team))
+    && (instrument === 'all' || r.instrument === instrument));
+}
+
+/** Los de una pestaña. «Todos» no incluye los cancelados; «Cancelados» solo ellos. */
+export function inTab(reminders, tab) {
+  if (tab === 'cancelled') return reminders.filter((r) => r.status === 'cancelled');
+  if (tab === 'all') return reminders.filter(isLive);
+  return reminders.filter((r) => r.status === tab);
+}
+
+/** Cuántos hay en cada pestaña con los filtros de equipo e instrumento ya aplicados. */
+export function tabCounts(reminders) {
+  const out = {};
+  TABS.forEach((t) => { out[t.key] = inTab(reminders, t.key).length; });
+  return out;
+}
+
+/** Del vencimiento más próximo (o más atrasado) al más lejano. */
+export const sortByDue = (reminders) => [...reminders].sort((a, b) => a.days_left - b.days_left || a.id.localeCompare(b.id));
+
+/** Opciones únicas de los filtros, tomadas de lo que hay (no de un catálogo que no se está leyendo). */
+export function filterOptions(reminders) {
+  const teams = new Map();
+  const instruments = new Set();
+  reminders.forEach((r) => {
+    r.teams.forEach((t) => teams.set(t.slug, t.name));
+    if (r.instrument) instruments.add(r.instrument);
+  });
+  return {
+    teams: [...teams.entries()].map(([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name, 'es')),
+    instruments: [...instruments].sort((a, b) => a.localeCompare(b, 'es')),
+  };
+}
+
+/**
+ * Puntos de la línea de tiempo: posición (0-100 %) según los días hábiles que faltan, acotada a la ventana.
+ * Los vencidos y los que vencen hoy quedan en 0; `row` los reparte en tres filas para que no se tapen.
+ */
+export function timelinePoints(reminders) {
+  return sortByDue(reminders.filter(isLive).filter((r) => r.status !== 'done')).map((r, i) => ({
+    id: r.id,
+    left: Math.min(Math.max(r.days_left, 0), TIMELINE_DAYS) / TIMELINE_DAYS * 100,
+    row: i % 3,
+    status: r.status,
+    title: `${r.indicator_name} — ${formatDueDate(r.due_on)}`,
+  }));
+}

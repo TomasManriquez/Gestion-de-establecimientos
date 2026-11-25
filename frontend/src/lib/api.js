@@ -118,3 +118,18 @@ export const grantsApi = {
   create: (body) => axios.post(`/api/v1/access/grants`, body).then(data),
   revoke: (id) => axios.delete(`/api/v1/access/grants/${id}`).then(() => undefined),
 };
+
+/**
+ * Recordatorios de medios de verificación (ADR-022). Las rutas del panel piden rol en `recordatorios`; `mine`, el
+ * detalle y `mark` piden solo sesión (la regla es ser destinatario). Los errores de negocio traen `detail.code`.
+ */
+export const remindersApi = {
+  context: () => axios.get('/api/v1/reminders/context').then(data),
+  list: (params, signal) => axios.get('/api/v1/reminders', { params, signal }).then(data),
+  mine: () => axios.get('/api/v1/reminders/mine').then(data),
+  get: (id) => axios.get(`/api/v1/reminders/${id}`).then(data),
+  approve: (id, deliveryIds) => axios.post(`/api/v1/reminders/${id}/approve`, { delivery_ids: deliveryIds }).then(data),
+  reopen: (id, deliveryIds) => axios.post(`/api/v1/reminders/${id}/reopen`, { delivery_ids: deliveryIds }).then(data),
+  sendNow: (id) => axios.post(`/api/v1/reminders/${id}/send-now`).then(data),
+  cancel: (id) => axios.post(`/api/v1/reminders/${id}/cancel`).then(data),
+};

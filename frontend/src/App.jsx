@@ -15,6 +15,7 @@ import SetPassword from './components/SetPassword';
 import UsersPage from './components/users/UsersPage';
 import AccessGrantsPage from './components/access/AccessGrantsPage';
 import PortalPage from './components/portal/PortalPage';
+import RemindersPage from './components/reminders/RemindersPage';
 import { Toaster } from '@/components/ui/sonner';
 
 /**
@@ -114,6 +115,13 @@ export default function App() {
           {/* Portal: cualquier cuenta con lectura en `datos`; qué recursos ve cada una lo decide el backend (ADR-021). */}
           <Route element={<RequireAccess currentUser={currentUser} platform="datos" capability="read" />}>
             <Route path="/portal" element={<PortalPage currentUser={currentUser} />} />
+          </Route>
+
+          {/* Recordatorios (ADR-022): plataforma restringida, solo con un rol concedido desde Usuarios. Ser destinatario
+              no la requiere: el enlace del correo lleva a la pantalla de entrega, que decide por el correo. */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" roles={['admin', 'editor', 'viewer']}
+            message="Tu cuenta no tiene acceso al seguimiento de recordatorios. Si lo necesitas, solicítalo a un administrador." />}>
+            <Route path="/recordatorios" element={<RemindersPage currentUser={currentUser} />} />
           </Route>
 
           {/* Editar exige la capacidad `write` en `datos`; el backend la vuelve a exigir en cada PUT. */}

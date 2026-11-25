@@ -425,7 +425,9 @@ destinatario no requiere concesión**: esas rutas piden solo sesión y la regla 
 
 Un editor que es destinatario puede aprobar lo que él mismo marcó (sin registro especial). Un recordatorio ajeno
 responde `404`, no `403`, para no revelar que existe (`test_BE73_recipient_sees_only_own_reminders_and_no_panel`).
-`recordatorios/admin` **no** es `iam/admin`. Los cambios no pasan por `audit_log` (D36); el rastro es `history`.
+`recordatorios/admin` **no** es `iam/admin`. En la interfaz, el menú «Recordatorios» y la ruta `/recordatorios` exigen un
+rol en la plataforma (`RequireAccess platform="recordatorios"`, `test_FE28_*`); los botones de aprobar, reabrir, enviar
+ahora y cancelar solo se muestran con la capacidad `write`. Es comodidad: el servidor vuelve a exigir el rol en cada ruta. Los cambios no pasan por `audit_log` (D36); el rastro es `history`.
 
 ### 9.4 Sesión y revocación
 
