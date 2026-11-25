@@ -148,3 +148,21 @@ export function timelinePoints(reminders) {
     title: `${r.indicator_name} — ${formatDueDate(r.due_on)}`,
   }));
 }
+
+/** El destinatario solo puede marcar lo pendiente o lo rechazado (R06); lo demás se muestra, sin casilla. */
+export const isMarkable = (item) => item.status === 'pending' || item.status === 'rejected';
+
+/** MdV vivos ordenados para la pantalla de entrega: primero lo que se puede marcar (rechazados antes), luego lo resuelto. */
+export function deliveryItems(reminder) {
+  const rank = { rejected: 0, pending: 1, under_review: 2, approved: 3 };
+  return [...liveItems(reminder)].sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
+}
+
+/** Motivos de un MdV que no se pudo marcar, en palabras (códigos de `ReminderError`). */
+export const MARK_ERRORS = {
+  not_recipient: 'Tu correo no figura como destinatario de este recordatorio.',
+  reminder_cancelled: 'Este recordatorio fue cancelado.',
+  invalid_transition: 'Ese medio ya no se puede marcar: otra persona lo entregó o cambió de estado.',
+  forbidden_transition: 'Ese medio ya no se puede marcar.',
+  not_found: 'No se encontró ese medio en el recordatorio.',
+};

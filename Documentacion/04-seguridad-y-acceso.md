@@ -427,7 +427,7 @@ Un editor que es destinatario puede aprobar lo que él mismo marcó (sin registr
 responde `404`, no `403`, para no revelar que existe (`test_BE73_recipient_sees_only_own_reminders_and_no_panel`).
 `recordatorios/admin` **no** es `iam/admin`. En la interfaz, el menú «Recordatorios» y la ruta `/recordatorios` exigen un
 rol en la plataforma (`RequireAccess platform="recordatorios"`, `test_FE28_*`); los botones de aprobar, reabrir, enviar
-ahora y cancelar solo se muestran con la capacidad `write`. Es comodidad: el servidor vuelve a exigir el rol en cada ruta. Los cambios no pasan por `audit_log` (D36); el rastro es `history`.
+ahora y cancelar solo se muestran con la capacidad `write`. Es comodidad: el servidor vuelve a exigir el rol en cada ruta. La pantalla del enlace del correo, `/recordatorios/:id` (`DeliveryPage`, `test_FE29_*`), **no** exige rol: pide solo sesión y el servidor decide por el correo (R03/R04); un recordatorio ajeno muestra «No encontramos este recordatorio». El acceso a la plataforma se concede en Configuración › Usuarios › Accesos (el diálogo lista las plataformas de `/api/platforms`, así que `recordatorios` aparece cuando `load_reminders_data.py` la inserta). Los cambios no pasan por `audit_log` (D36); el rastro es `history`.
 
 ### 9.4 Sesión y revocación
 

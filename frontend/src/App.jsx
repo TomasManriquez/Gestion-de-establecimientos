@@ -15,6 +15,7 @@ import SetPassword from './components/SetPassword';
 import UsersPage from './components/users/UsersPage';
 import AccessGrantsPage from './components/access/AccessGrantsPage';
 import PortalPage from './components/portal/PortalPage';
+import DeliveryPage from '@/components/reminders/DeliveryPage';
 import RemindersPage from './components/reminders/RemindersPage';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -123,6 +124,9 @@ export default function App() {
             message="Tu cuenta no tiene acceso al seguimiento de recordatorios. Si lo necesitas, solicítalo a un administrador." />}>
             <Route path="/recordatorios" element={<RemindersPage currentUser={currentUser} />} />
           </Route>
+
+          {/* Pantalla del enlace del correo: sin rol en la plataforma; el servidor decide por el correo (R03/R04). */}
+          <Route path="/recordatorios/:id" element={<DeliveryPage />} />
 
           {/* Editar exige la capacidad `write` en `datos`; el backend la vuelve a exigir en cada PUT. */}
           <Route element={<RequireAccess currentUser={currentUser} platform="datos" capability="write"
