@@ -9,7 +9,7 @@ const LEGEND = { approved: ['aprobado', 'aprobados'], under_review: ['por revisa
   pending: ['pendiente', 'pendientes'] };
 
 /** Tarjeta superior: lo entregado con su barra y leyenda, y los vencimientos próximos. */
-export default function SummaryCard({ summary, reminders }) {
+export default function SummaryCard({ summary, reminders, action = null }) {
   const { counts, delivered, total, alerts, reminders: active } = summary;
   return (
     <section aria-labelledby="reminders-title" className={`${CARD} flex flex-col gap-6 p-5 sm:p-6 xl:flex-row xl:gap-0`}>
@@ -23,6 +23,7 @@ export default function SummaryCard({ summary, reminders }) {
               <h1 id="reminders-title" className="text-2xl font-bold leading-tight text-slep-ink">Recordatorios</h1>
               <p className="mt-1 text-sm text-slep-muted">Entrega de medios de verificación por indicador</p>
             </div>
+            {action}
             <p className="inline-flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 self-start rounded-xl bg-[#eaf3fa] px-3.5 py-1.5 text-sm text-slep-ink">
               <CircleCheck className="size-[18px] shrink-0 text-slep-blue" aria-hidden="true" />
               <span><b className="text-xl text-slep-navy">{delivered}</b> de {total} medios entregados</span>

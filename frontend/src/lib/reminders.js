@@ -216,9 +216,12 @@ export function longDate(iso) {
  * (`reminders_templates.render`): el correo real lo genera siempre el backend, que escapa y calcula los plazos.
  */
 export function previewEmail(template, reminder, items, note) {
+  // Sin fecha aún (formulario en curso) las variables de plazo se dejan visibles entre corchetes.
+  const known = Boolean(reminder.due_on);
   const values = {
-    instrumento: reminder.instrument, indicador: reminder.indicator_name, vencimiento: longDate(reminder.due_on),
-    dias_habiles: String(reminder.days_left), plazo: plazoText(reminder.days_left),
+    instrumento: reminder.instrument, indicador: reminder.indicator_name,
+    vencimiento: known ? longDate(reminder.due_on) : '[vencimiento]',
+    dias_habiles: known ? String(reminder.days_left) : '[días hábiles]', plazo: known ? plazoText(reminder.days_left) : '[plazo]',
   };
   const fill = (s) => (s ?? '').replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all));
   const blocks = (template?.blocks ?? []).flatMap((b) => {

@@ -15,6 +15,7 @@ import SetPassword from './components/SetPassword';
 import UsersPage from './components/users/UsersPage';
 import AccessGrantsPage from './components/access/AccessGrantsPage';
 import PortalPage from './components/portal/PortalPage';
+import NewReminderPage from '@/components/reminders/NewReminderPage';
 import RejectPage from '@/components/reminders/RejectPage';
 import DeliveryPage from '@/components/reminders/DeliveryPage';
 import RemindersPage from './components/reminders/RemindersPage';
@@ -124,6 +125,11 @@ export default function App() {
           <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" roles={['admin', 'editor', 'viewer']}
             message="Tu cuenta no tiene acceso al seguimiento de recordatorios. Si lo necesitas, solicítalo a un administrador." />}>
             <Route path="/recordatorios" element={<RemindersPage currentUser={currentUser} />} />
+          </Route>
+          {/* Nuevo recordatorio: del editor (capacidad `write`); el servidor la vuelve a exigir. */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" capability="write"
+            message="Tu cuenta no puede crear recordatorios. Si lo necesitas, solicítalo a un administrador." />}>
+            <Route path="/recordatorios/nuevo" element={<NewReminderPage />} />
           </Route>
           {/* Rechazar es del editor: exige la capacidad `write` en la plataforma (el servidor la vuelve a exigir). */}
           <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" capability="write"

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Bell, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -7,7 +8,7 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { can } from '@/lib/access';
 import { parseApiError, remindersApi } from '@/lib/api';
@@ -95,6 +96,7 @@ export default function RemindersPage({ currentUser }) {
           <EmptyTitle>Aún no hay recordatorios</EmptyTitle>
           <EmptyDescription>Cuando se cree el primero, aquí verás qué se entregó y qué falta.</EmptyDescription>
         </EmptyHeader>
+        {canManage && <EmptyContent><Button asChild><Link to="/recordatorios/nuevo"><Plus aria-hidden="true" />Nuevo recordatorio</Link></Button></EmptyContent>}
       </Empty>
     );
   }
@@ -102,7 +104,10 @@ export default function RemindersPage({ currentUser }) {
   return (
     <div className="flex min-w-0 flex-col gap-6">
       {data.status === 'error' && <Alert variant="destructive" role="alert"><AlertDescription>{data.error}</AlertDescription></Alert>}
-      <SummaryCard summary={summary} reminders={all} />
+      <SummaryCard summary={summary} reminders={all} action={canManage ? (
+        <Button asChild className="min-h-11 self-start rounded-[10px] bg-slep-blue font-bold text-white hover:bg-slep-blue/90">
+          <Link to="/recordatorios/nuevo"><Plus aria-hidden="true" />Nuevo recordatorio</Link>
+        </Button>) : null} />
       <TeamProgress teams={teams} />
       <ReminderList rows={rows} counts={counts} tab={tab} onTab={setTab} filters={filters} options={options}
         onFilter={(key, value) => setFilters((f) => ({ ...f, [key]: value }))} openIds={openIds} onToggle={toggle} rowProps={rowProps} />

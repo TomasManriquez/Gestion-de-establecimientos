@@ -16,6 +16,11 @@ export default {
       },
     },
     extend: {
+      keyframes: {
+        // Gota que cae por la línea punteada del formulario progresivo al aparecer el paso siguiente.
+        'rem-drop': { '0%': { opacity: '0', transform: 'translateY(-14px) scale(.6)' }, '60%': { opacity: '1', transform: 'translateY(6px) scale(1.1)' }, '100%': { opacity: '1', transform: 'translateY(0) scale(1)' } },
+      },
+      animation: { 'rem-drop': 'rem-drop .6s cubic-bezier(.22,1,.36,1) both' },
       // Identidad del SLEP: Calibri donde exista (Carlito es su equivalente métrico de Google Fonts).
       // `font-outfit` se conserva como nombre para no tocar cada componente: hoy es la misma pila.
       fontFamily: {

@@ -697,8 +697,10 @@ def role_of(user: dict) -> Optional[str]:
 def context(user: dict) -> dict:
     """Lo que la interfaz necesita saber de quien consulta: su rol y qué acciones le corresponden."""
     role = role_of(user)
-    return {"role": role if role in {r.value for r in Role} else None,
-            "actions": [a.value for a in Action if can(role, a)]}
+    valid = role in {r.value for r in Role}
+    # `email_domains`: el formulario avisa de un correo de otro dominio (recibe, pero no puede marcar). Solo con rol.
+    return {"role": role if valid else None, "actions": [a.value for a in Action if can(role, a)],
+            "email_domains": list(settings.ALLOWED_EMAIL_DOMAINS) if valid else []}
 
 
 # ======================================================================================= correo (S4)

@@ -764,7 +764,7 @@ errores de negocio son `{"detail": {"code", "message", "detail"}}` con un `code`
 
 | Método | Ruta | Quién | Respuesta |
 |---|---|---|---|
-| GET | `/context` | sesión | `{role, actions[]}`; sin concesión `{role: null, actions: []}` |
+| GET | `/context` | sesión | `{role, actions[], email_domains[]}`; sin concesión `{role: null, actions: [], email_domains: []}` (`email_domains` = `ALLOWED_EMAIL_DOMAINS`, para avisar en el formulario de un correo que no podrá marcar) |
 | GET | `/` | cualquier rol | `200` lista del panel, por vencimiento. Filtros `status`, `team`, `instrument`, `q` (escapado) |
 | GET | `/mine` | sesión | `200` los recordatorios activos donde su correo está en `to` o `cc` |
 | GET | `/{id}` | rol, o destinatario | `200` con `items[]` (`delivery_id`, `mdv_id`, `text`, `status`, `observation`), `days_left`, `status` derivado; `404` |

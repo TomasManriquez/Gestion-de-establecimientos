@@ -74,10 +74,11 @@ def code(r):
 # ============================================================ contexto y matriz de accesos
 
 def test_BE73_context_reports_role_and_actions(env):
-    assert env.c.get(f"{P}/context", headers=env.h["viewer"]).json() == {"role": "viewer", "actions": ["view_panel"]}
+    viewer = env.c.get(f"{P}/context", headers=env.h["viewer"]).json()
+    assert viewer["role"] == "viewer" and viewer["actions"] == ["view_panel"] and "slepllanquihue.cl" in viewer["email_domains"]
     assert "manage_templates" in env.c.get(f"{P}/context", headers=env.h["admin"]).json()["actions"]
     assert "manage_templates" not in env.c.get(f"{P}/context", headers=env.h["editor"]).json()["actions"]
-    assert env.c.get(f"{P}/context", headers=env.h["ana"]).json() == {"role": None, "actions": []}      # sin concesión
+    assert env.c.get(f"{P}/context", headers=env.h["ana"]).json() == {"role": None, "actions": [], "email_domains": []}      # sin concesión
     assert env.c.get(f"{P}/context").status_code == 401
 
 

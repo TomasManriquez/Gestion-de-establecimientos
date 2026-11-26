@@ -9,52 +9,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { parseApiError, remindersApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { NOTE_MAX, REJECT_REASONS, addReason, deliveredLabel, isValidNote, noteLength, previewEmail, rejectableItems } from '@/lib/reminders';
+import CharRing from './CharRing';
+import EmailPreview from './EmailPreview';
 import { CARD } from './SummaryCard';
 
 const SECTION = 'flex flex-col gap-3 border-t border-slep-line/70 px-6 py-4';
-
-/** Anillo de caracteres: se llena hacia el tope y se vuelve rojo al acercarse. */
-function CharRing({ used }) {
-  const pct = Math.min(used / NOTE_MAX, 1);
-  return (
-    <svg width="26" height="26" viewBox="0 0 26 26" role="img" aria-label={`${used} de ${NOTE_MAX} caracteres`}
-      className="absolute bottom-3.5 right-3 -rotate-90">
-      <circle cx="13" cy="13" r="10" fill="none" stroke="#d7e8f1" strokeWidth="3" />
-      <circle cx="13" cy="13" r="10" fill="none" stroke={used >= NOTE_MAX - 20 ? '#be123c' : '#0872b8'} strokeWidth="3" strokeLinecap="round"
-        strokeDasharray="62.8" strokeDashoffset={62.8 * (1 - pct)} className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none" />
-    </svg>
-  );
-}
-
-function Preview({ email, to, cc }) {
-  return (
-    <aside aria-label="Vista previa del correo" className="min-w-0 flex-[1_1_340px]">
-      <div className={cn(CARD, 'flex flex-col gap-2.5 p-4')}>
-        <p className="break-words text-[13px] leading-relaxed text-slep-muted"><b className="text-slep-ink">Asunto </b>{email.subject}</p>
-        {[['Para', to], ['CC', cc]].filter(([, list]) => list.length > 0).map(([label, list]) => (
-          <div key={label} className="flex flex-wrap items-center gap-1.5">
-            <b className="text-[13px] text-slep-ink">{label}</b>
-            {list.map((a) => <span key={a} className="max-w-full break-all rounded-full bg-[#eef3f7] px-2.5 py-0.5 text-[12.5px] text-slep-navy">{a}</span>)}
-          </div>
-        ))}
-        <hr className="my-0.5 border-slep-line" />
-        {email.blocks.map((b, i) => (
-          <div key={i}>
-            {b.type === 'texto' && <p className="break-words text-[15px] leading-normal">{b.text}</p>}
-            {b.type === 'medios' && (
-              <ul className="flex list-disc flex-col gap-1 pl-5 text-[15px]">{b.items.map((t) => <li key={t} className="break-words">{t}</li>)}</ul>
-            )}
-            {b.type === 'nota' && (
-              <div className="min-h-[2.5rem] whitespace-pre-line break-words rounded-[10px] bg-rose-100 px-3.5 py-2.5 text-sm leading-snug text-rose-900">{b.text}</div>
-            )}
-            {b.type === 'boton' && <span className="inline-block max-w-full break-words rounded-[10px] bg-slep-blue px-5 py-3 text-[15px] font-bold text-white">{b.text}</span>}
-            {b.type === 'carpeta' && <span className="break-words text-sm text-slep-blue underline">{b.text}</span>}
-          </div>
-        ))}
-      </div>
-    </aside>
-  );
-}
 
 /**
  * Rechazo de entregas (editor, ADR-022): elige los medios, la plantilla y el comentario, ve cómo queda el correo y
@@ -216,7 +175,7 @@ export default function RejectPage() {
           </div>
         </form>
 
-        <Preview email={email} to={reminder.to} cc={reminder.cc} />
+        <EmailPreview email={email} to={reminder.to} cc={reminder.cc} tone="reject" />
       </div>
     </div>
   );
