@@ -138,6 +138,8 @@ export const remindersApi = {
   holidays: () => axios.get('/api/v1/reminders/holidays').then(data),
   create: (body) => axios.post('/api/v1/reminders', body).then(data),
   templates: (kind) => axios.get('/api/v1/reminders/templates', { params: { kind } }).then(data),
+  createTemplate: (body) => axios.post('/api/v1/reminders/templates', body).then(data),
+  updateTemplate: (id, body) => axios.put(`/api/v1/reminders/templates/${id}`, body).then(data),
   reject: (id, deliveryIds, observation, templateId) => axios.post(`/api/v1/reminders/${id}/reject`,
     { delivery_ids: deliveryIds, observation, template_id: templateId || null }).then(data),
   approve: (id, deliveryIds) => axios.post(`/api/v1/reminders/${id}/approve`, { delivery_ids: deliveryIds }).then(data),

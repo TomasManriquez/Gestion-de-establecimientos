@@ -17,6 +17,7 @@ import AccessGrantsPage from './components/access/AccessGrantsPage';
 import PortalPage from './components/portal/PortalPage';
 import NewReminderPage from '@/components/reminders/NewReminderPage';
 import RejectPage from '@/components/reminders/RejectPage';
+import TemplatesPage from '@/components/reminders/TemplatesPage';
 import DeliveryPage from '@/components/reminders/DeliveryPage';
 import RemindersPage from './components/reminders/RemindersPage';
 import { Toaster } from '@/components/ui/sonner';
@@ -135,6 +136,12 @@ export default function App() {
           <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" capability="write"
             message="Tu cuenta no puede rechazar entregas. Si lo necesitas, solicítalo a un administrador." />}>
             <Route path="/recordatorios/:id/rechazar" element={<RejectPage />} />
+          </Route>
+
+          {/* Plantillas de correo: solo el administrador de la plataforma (el servidor exige `manage_templates`). */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" roles={['admin']}
+            message="Solo un administrador de recordatorios puede gestionar las plantillas." />}>
+            <Route path="/recordatorios/plantillas" element={<TemplatesPage />} />
           </Route>
 
           {/* Pantalla del enlace del correo: sin rol en la plataforma; el servidor decide por el correo (R03/R04). */}
