@@ -69,6 +69,15 @@ def can_view_reminder(role: Optional[str], email: str, to: Iterable[str], cc: It
     return can(role, Action.VIEW_PANEL) or is_recipient(email, to, cc)
 
 
+def resolve_deliverer(marker: str, declared: Optional[str], to: Iterable[str], cc: Iterable[str]) -> str:
+    """R43. Quién entregó el archivo: por defecto quien marca; si se indica otra persona debe ser destinataria del
+    recordatorio. Quien marca queda siempre registrado aparte (`history.by`), así que lo declarado no suplanta la sesión."""
+    who = _norm(declared) if declared and declared.strip() else _norm(marker)
+    if not is_recipient(who, to, cc):
+        raise ReminderError("invalid_deliverer")
+    return who
+
+
 def can_mark(email: str, to: Iterable[str], cc: Iterable[str]) -> bool:
     """R04. Marca una entrega solo un destinatario; el rol no la da ni la quita."""
     return is_recipient(email, to, cc)

@@ -164,8 +164,18 @@ export const MARK_ERRORS = {
   reminder_cancelled: 'Este recordatorio fue cancelado.',
   invalid_transition: 'Ese medio ya no se puede marcar: otra persona lo entregó o cambió de estado.',
   forbidden_transition: 'Ese medio ya no se puede marcar.',
+  invalid_deliverer: 'La persona que entregó debe ser destinataria del recordatorio.',
   not_found: 'No se encontró ese medio en el recordatorio.',
 };
+
+/** «Entregó persona@… · 14 nov» (R43); vacío si aún no se entregó. La fecha va en hora de Santiago. */
+export function deliveredLabel(item) {
+  if (!item?.delivered_by) return '';
+  const d = item.delivered_at ? new Date(item.delivered_at) : null;
+  const when = d && !Number.isNaN(d.getTime())
+    ? new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', timeZone: 'America/Santiago' }).format(d).replace('.', '') : '';
+  return `Entregó ${item.delivered_by}${when ? ` · ${when}` : ''}`;
+}
 
 // ------------------------------------------------------------------------------------------------ rechazo
 export const NOTE_MIN = 5;

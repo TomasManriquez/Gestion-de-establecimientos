@@ -970,7 +970,8 @@ Los índices se crean en `DatabaseService.ensure_indexes`.
  "created_by":"id","created_at":"ISODate","updated_at":"ISODate"}
 // reminder_deliveries: una por (recordatorio, MdV)
 {"_id":"ObjectId","reminder_id":"id","mdv_id":"hex","status":"pending|under_review|approved|rejected|cancelled",
- "holds":"true | (ausente)","observation":"string","history":[{"from":"…","to":"…","by":"correo","at":"ISODate","note":"string"}],
+ "holds":"true | (ausente)","observation":"string","delivered_by":"correo | (ausente)","delivered_at":"ISODate | (ausente)",
+ "history":[{"from":"…","to":"…","by":"correo","at":"ISODate","note":"string","delivered_by":"correo (solo al marcar)"}],
  "created_at":"ISODate","updated_at":"ISODate"}
 // reminder_notice_log: solo agregado
 {"reminder_id":"id","on":"AAAA-MM-DD","type":"first|second|final|overdue|manual","recipients":3,"ok":true,"error":"código","at":"ISODate"}

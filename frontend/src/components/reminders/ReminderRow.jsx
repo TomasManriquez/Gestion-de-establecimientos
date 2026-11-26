@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calendar, Check, ChevronDown, Clock, ExternalLink, FileText, ListChecks, RotateCcw, Send, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ITEM_STATES, REMINDER_STATES, countItems, dueText, formatDueDate, liveItems } from '@/lib/reminders';
+import { ITEM_STATES, REMINDER_STATES, countItems, deliveredLabel, dueText, formatDueDate, liveItems } from '@/lib/reminders';
 import { ItemSegments, countsLabel } from './Bars';
 
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -19,7 +19,10 @@ function Item({ item, reminderId, first, canReview, busy, onApprove, onReopen })
     <li className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 py-1">
       <span className="flex min-w-0 flex-[1_1_16rem] items-center gap-3.5 text-sm">
         <Icon className="size-[18px] shrink-0 text-slep-blue" aria-hidden="true" />
-        <span className="min-w-0 break-words">{item.text}</span>
+        <span className="min-w-0">
+          <span className="break-words">{item.text}</span>
+          {deliveredLabel(item) && <span className="block break-all text-xs text-slep-muted">{deliveredLabel(item)}</span>}
+        </span>
       </span>
       {canReview && item.status === 'under_review' && (
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onApprove(item)}

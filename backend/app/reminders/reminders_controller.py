@@ -14,7 +14,7 @@ from app.auth.auth_entity import AccessContext
 from app.auth.auth_service import require_access
 from app.reminders import reminders_service as svc
 from app.reminders.reminders_entity import (
-    PLATFORM_ID, CatalogPatch, DeliveryIds, GroupBody, HolidayBody, RejectBody, ReminderCreate, ReminderUpdate,
+    PLATFORM_ID, CatalogPatch, DeliveryIds, GroupBody, HolidayBody, MarkBody, RejectBody, ReminderCreate, ReminderUpdate,
     TemplateBody,
 )
 from app.reminders.reminders_rules import ReminderError, can_view_reminder
@@ -35,6 +35,7 @@ _ERRORS = {
     "stale_state": (_C, "Otra persona cambió el estado antes; actualiza e intenta de nuevo"),
     "mdv_taken": (_C, "Un medio de verificación ya está en otro recordatorio activo"),
     "mdv_not_removable": (_C, "Solo se puede quitar un medio de verificación pendiente"),
+    "invalid_deliverer": (_U, "La persona que entregó debe ser destinataria del recordatorio"),
     "reminder_cancelled": (_C, "El recordatorio está cancelado"), "nothing_to_send": (_C, "No hay nada abierto que enviar"),
     "name_taken": (_C, "Ya existe uno con ese nombre"), "group_not_empty": (_C, "Un grupo necesita al menos un correo"),
     "default_required": (_C, "Para quitar la predeterminada, elige otra"),
@@ -105,9 +106,11 @@ async def cancel_reminder(reminder_id: str, ctx: AccessContext = _EDIT):
 
 # ---------------------------------------------------------------------------------------------- entregas
 @router.post("/{reminder_id}/mark")
-async def mark_delivered(reminder_id: str, payload: DeliveryIds, ctx: AccessContext = _ANY):
-    """Marca MdV como entregados. No exige rol: solo ser destinatario (R04)."""
-    return await _run(svc.mark(reminder_id, payload.delivery_ids, email=_email(ctx), now=_now()))
+async def mark_delivered(reminder_id: str, payload: MarkBody, ctx: AccessContext = _ANY):
+    """Marca MdV como entregados. No exige rol: solo ser destinatario (R04). `delivered_by` (opcional) dice quién
+    entregó el archivo; por defecto, quien marca (R43)."""
+    return await _run(svc.mark(reminder_id, payload.delivery_ids, email=_email(ctx), now=_now(),
+                               delivered_by=payload.delivered_by))
 
 
 @router.post("/{reminder_id}/approve")

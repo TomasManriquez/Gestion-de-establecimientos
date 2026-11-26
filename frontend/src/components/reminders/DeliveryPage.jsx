@@ -59,6 +59,7 @@ export default function DeliveryPage() {
   const [selected, setSelected] = useState({});
   const [pending, setPending] = useState(false);
   const [justSent, setJustSent] = useState(false);
+  const [by, setBy] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -75,13 +76,14 @@ export default function DeliveryPage() {
   const chosen = items.filter((i) => selected[i.delivery_id]);
   const open = items.some(isMarkable);
   const cancelled = Boolean(reminder?.cancelled);
+  const recipients = reminder ? [...reminder.to, ...reminder.cc] : [];
 
   const toggle = (deliveryId) => setSelected((s) => ({ ...s, [deliveryId]: !s[deliveryId] }));
 
   const send = async () => {
     setPending(true);
     try {
-      const result = await remindersApi.mark(id, chosen.map((i) => i.delivery_id));
+      const result = await remindersApi.mark(id, chosen.map((i) => i.delivery_id), by);
       setSelected({});
       setJustSent(result.done.length > 0);
       if (result.failed.length) {
@@ -185,6 +187,16 @@ export default function DeliveryPage() {
               </span>
             )}
           </span>
+          {open && !cancelled && recipients.length > 1 && (
+            <label className="flex min-h-12 items-center gap-2 text-sm text-slep-muted">
+              Entregado por
+              <select value={by} onChange={(e) => setBy(e.target.value)} disabled={pending}
+                className="min-h-11 max-w-[16rem] rounded-[10px] border border-slep-line bg-white px-3 text-sm text-slep-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <option value="">Yo</option>
+                {recipients.map((e) => <option key={e} value={e}>{e}</option>)}
+              </select>
+            </label>
+          )}
           {open && !cancelled && (
             <Button type="button" onClick={send} disabled={chosen.length === 0 || pending}
               className="min-h-12 gap-3 rounded-[10px] bg-slep-blue pl-5 pr-2.5 text-[15px] font-bold text-white hover:bg-slep-blue/90 disabled:bg-[#dfe8ef] disabled:text-[#6b7f90]">

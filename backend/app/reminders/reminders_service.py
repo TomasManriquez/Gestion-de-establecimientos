@@ -27,7 +27,7 @@ from app.reminders.reminders_entity import (
 )
 from app.reminders.reminders_rules import (
     HOLDING_STATUSES, RECIPIENT, REVIEWER, CleanReminder, IndicatorView, MdvView, ReminderDraft,
-    ReminderError, TemplateRef, business_days_left, can, can_mark, check_dates, check_drive_url, check_note,
+    ReminderError, TemplateRef, business_days_left, resolve_deliverer, can, can_mark, check_dates, check_drive_url, check_note,
     check_reminder_not_cancelled, check_template_choice, check_transition, derive_status, normalize_recipients,
     is_business_day, notice_for, plan_mdv_changes, today_in_santiago, validate_new_reminder, validate_observation,
 )
@@ -88,7 +88,8 @@ async def create_reminder(clean: CleanReminder, *, created_by: str, now: datetim
 
 
 async def transition_delivery(delivery_id: str, *, current: DeliveryStatus, target: DeliveryStatus, actor: str,
-                              by: str, now: datetime, observation: Optional[str] = None) -> dict:
+                              by: str, now: datetime, observation: Optional[str] = None,
+                              delivered_by: Optional[str] = None) -> dict:
     """Cambia una entrega de `current` a `target` de forma atómica (R06). Lanza `invalid_transition` o
     `forbidden_transition` si el paso no existe, `observation_required` al rechazar sin texto, `not_found` si
     la entrega no existe, `reminder_cancelled` si su recordatorio lo está, `stale_state` si otro cambio llegó
@@ -106,6 +107,9 @@ async def transition_delivery(delivery_id: str, *, current: DeliveryStatus, targ
                  "observation": note if target == S.REJECTED else ("" if target == S.UNDER_REVIEW else delivery.get("observation", ""))},
         "$push": {"history": {"from": current.value, "to": target.value, "by": by, "at": now, "note": note}},
     }
+    if delivered_by:                                  # R43: quién entregó el archivo y cuándo (la última entrega)
+        update["$set"]["delivered_by"], update["$set"]["delivered_at"] = delivered_by, now
+        update["$push"]["history"]["delivered_by"] = delivered_by
     if target in HOLDING_STATUSES:
         update["$set"]["holds"] = True
     else:
@@ -223,7 +227,8 @@ def _view(doc: dict, deliveries: List[dict], teams: Dict[str, str], holidays: Se
     for m in doc.get("mdvs", []):
         d = by_mdv.get(m["id"])
         items.append({"delivery_id": str(d["_id"]) if d else None, "mdv_id": m["id"], "text": m["text"],
-                      "status": d["status"] if d else "cancelled", "observation": (d or {}).get("observation", "")})
+                      "status": d["status"] if d else "cancelled", "observation": (d or {}).get("observation", ""),
+                      "delivered_by": (d or {}).get("delivered_by"), "delivered_at": (d or {}).get("delivered_at")})
     statuses = [DeliveryStatus(i["status"]) for i in items]
     due = date.fromisoformat(doc["due_on"])
     left = business_days_left(today, due, holidays)
@@ -430,18 +435,20 @@ async def _delivery_of(reminder_id: str, delivery_id: str) -> dict:
     return d
 
 
-async def mark(reminder_id: str, delivery_ids: List[str], *, email: str, now: datetime) -> dict:
+async def mark(reminder_id: str, delivery_ids: List[str], *, email: str, now: datetime,
+               delivered_by: Optional[str] = None) -> dict:
     """Un destinatario marca MdV como entregados (R04, R06). Un MdV que ya no se puede marcar no frena a los demás."""
     oid = _oid(reminder_id)
     doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
     if doc is None or not can_mark(email, doc["to"], doc["cc"]):
         raise ReminderError("not_recipient")
     check_reminder_not_cancelled(bool(doc.get("cancelled_at")))
+    deliverer = resolve_deliverer(email, delivered_by, doc["to"], doc["cc"])             # antes de cambiar nada
 
     async def one(did: str):
         d = await _delivery_of(reminder_id, did)
         await transition_delivery(did, current=DeliveryStatus(d["status"]), target=DeliveryStatus.UNDER_REVIEW,
-                                  actor=RECIPIENT, by=_email(email), now=_stamp(now))
+                                  actor=RECIPIENT, by=_email(email), now=_stamp(now), delivered_by=deliverer)
     result = await _batch(reminder_id, delivery_ids, one)
     if not result["done"] and result["failed"]:
         raise ReminderError(result["failed"][0]["code"])

@@ -8,7 +8,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from '@/components/ui/skeleton';
 import { parseApiError, remindersApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { NOTE_MAX, REJECT_REASONS, addReason, isValidNote, noteLength, previewEmail, rejectableItems } from '@/lib/reminders';
+import { NOTE_MAX, REJECT_REASONS, addReason, deliveredLabel, isValidNote, noteLength, previewEmail, rejectableItems } from '@/lib/reminders';
 import { CARD } from './SummaryCard';
 
 const SECTION = 'flex flex-col gap-3 border-t border-slep-line/70 px-6 py-4';
@@ -157,7 +157,10 @@ export default function RejectPage() {
               <label key={i.delivery_id} className="-mx-2.5 flex min-h-11 cursor-pointer items-center gap-3.5 rounded-[10px] px-2.5 py-2 transition-colors hover:bg-[#f3f8fc] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring motion-reduce:transition-none">
                 <input type="checkbox" checked={Boolean(selected[i.delivery_id])} disabled={pending}
                   onChange={() => setSelected((s) => ({ ...s, [i.delivery_id]: !s[i.delivery_id] }))} className="size-5 shrink-0 accent-[#be123c]" />
-                <span className="min-w-0 break-words text-[15px] leading-snug">{i.text}</span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="break-words text-[15px] leading-snug">{i.text}</span>
+                  {deliveredLabel(i) && <span className="break-all text-[12.5px] text-slep-muted">{deliveredLabel(i)}</span>}
+                </span>
               </label>
             ))}
           </section>

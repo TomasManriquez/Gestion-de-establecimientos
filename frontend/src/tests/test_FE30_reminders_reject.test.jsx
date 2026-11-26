@@ -3,13 +3,16 @@
  * vista previa y envío) y su acceso desde el seguimiento. La API es la del backend, simulada con axios.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from 'axios';
 import RejectPage from '@/components/reminders/RejectPage';
 import RequireAccess from '@/components/RequireAccess';
-import { addReason, isValidNote, plazoText, previewEmail, rejectableItems } from '@/lib/reminders';
+import ReminderRow from '@/components/reminders/ReminderRow';
+import { addReason, deliveredLabel, isValidNote, plazoText, previewEmail, rejectableItems } from '@/lib/reminders';
 
 vi.mock('axios');
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
@@ -55,6 +58,48 @@ describe('FE30: lógica pura', () => {
     expect(previewEmail(BREVE, REM, [], 'x').hasNote).toBe(false);
     expect(plazoText(1)).toBe('queda 1 día hábil');
     expect(plazoText(-2)).toBe('venció hace 2 días hábiles');
+  });
+});
+
+/** Mismos casos que `backend/tests/test_BE76_*`: el servidor es la fuente de verdad y la vista previa no puede alejarse de él. */
+const PARITY = JSON.parse(readFileSync(resolve(process.cwd(), '../backend/tests/fixtures/reminders_preview_parity.json'), 'utf-8')).cases;
+
+describe('FE30: paridad con el correo real', () => {
+  it.each(PARITY.map((c) => [c.name, c]))('FE30-P: %s', (_name, c) => {
+    const items = c.items.map((text, i) => ({ delivery_id: `d${i}`, text }));
+    const p = previewEmail(c.template, c.reminder, items, c.note);
+    const blocks = p.blocks.flatMap((b) => {
+      if (b.type === 'texto') return [b.text];
+      if (b.type === 'medios') return [b.items.map((t) => `- ${t}`).join('\n')];
+      if (b.type === 'nota') return b.empty ? [] : [b.text];
+      return [];
+    });
+    expect(p.subject).toBe(c.expected.subject);
+    expect(blocks).toEqual(c.expected.blocks);
+  });
+});
+
+describe('FE30: quién entregó (R43)', () => {
+  const DELIVERED = { delivered_by: 'ana@slepllanquihue.cl', delivered_at: '2026-11-19T15:00:00Z' };
+
+  it('FE30-N: la etiqueta dice quién y cuándo (hora de Santiago) y queda vacía si nadie entregó', () => {
+    expect(deliveredLabel({ ...DELIVERED })).toBe('Entregó ana@slepllanquihue.cl · 19 nov');
+    expect(deliveredLabel({ delivered_by: 'ana@slepllanquihue.cl', delivered_at: null })).toBe('Entregó ana@slepllanquihue.cl');
+    expect(deliveredLabel({ delivered_by: null })).toBe('');
+    expect(deliveredLabel({ delivered_by: 'x@y.cl', delivered_at: '2026-11-20T01:30:00Z' })).toBe('Entregó x@y.cl · 19 nov');   // 22:30 del 19 en Santiago
+  });
+
+  it('FE30-O: Rechazar muestra quién entregó cada medio', async () => {
+    mockApi([STD], { ...REM, items: [{ ...item(1, 'under_review'), ...DELIVERED }] });
+    renderPage();
+    expect(await screen.findByText('Entregó ana@slepllanquihue.cl · 19 nov')).toBeInTheDocument();
+  });
+
+  it('FE30-Q: el seguimiento lo muestra bajo cada medio', () => {
+    const r = { ...REM, items: [{ ...item(1, 'under_review'), ...DELIVERED }, item(3, 'pending')] };
+    render(<MemoryRouter><ReminderRow reminder={r} open onToggle={() => {}} canManage={false} busy={false} onApprove={() => {}} onReopen={() => {}} onSendNow={() => {}} onCancel={() => {}} /></MemoryRouter>);
+    expect(screen.getAllByText(/^Entregó /)).toHaveLength(1);
+    expect(screen.getByText('Entregó ana@slepllanquihue.cl · 19 nov')).toBeInTheDocument();
   });
 });
 

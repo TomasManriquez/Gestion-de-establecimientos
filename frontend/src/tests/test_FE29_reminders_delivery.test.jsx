@@ -104,6 +104,39 @@ describe('FE29: pantalla de entrega', () => {
   });
 });
 
+describe('FE29: quién entregó (R43)', () => {
+  const two = (extra = {}) => reminder(ITEMS, { to: ['a@slepllanquihue.cl'], cc: ['b@slepllanquihue.cl'], ...extra });
+
+  it('FE29-J: con varios destinatarios se puede indicar quién entregó y viaja en el envío', async () => {
+    axios.get.mockResolvedValue({ data: two() });
+    axios.post.mockResolvedValue({ data: { done: ['d-1'], failed: [] } });
+    renderPage();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Medio 1' }));
+    await userEvent.selectOptions(screen.getByLabelText('Entregado por'), 'b@slepllanquihue.cl');
+    await userEvent.click(screen.getByRole('button', { name: /Marcar entregado/ }));
+    expect(axios.post).toHaveBeenCalledWith('/api/v1/reminders/r1/mark', { delivery_ids: ['d-1'], delivered_by: 'b@slepllanquihue.cl' });
+  });
+
+  it('FE29-K: por defecto no se envía `delivered_by` (lo asume el servidor) y con un solo destinatario no hay selector', async () => {
+    axios.get.mockResolvedValue({ data: reminder(ITEMS) });
+    axios.post.mockResolvedValue({ data: { done: ['d-1'], failed: [] } });
+    renderPage();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Medio 1' }));
+    expect(screen.queryByLabelText('Entregado por')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Marcar entregado/ }));
+    expect(axios.post).toHaveBeenCalledWith('/api/v1/reminders/r1/mark', { delivery_ids: ['d-1'] });
+  });
+
+  it('FE29-L: si el servidor rechaza a la persona indicada, se explica', async () => {
+    axios.get.mockResolvedValue({ data: two() });
+    axios.post.mockRejectedValue(apiError(422, 'invalid_deliverer'));
+    renderPage();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Medio 1' }));
+    await userEvent.click(screen.getByRole('button', { name: /Marcar entregado/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('debe ser destinataria')));
+  });
+});
+
 describe('FE29: acceso desde Usuarios', () => {
   it('FE29-I: el chip de permisos nombra la plataforma «Recordatorios»', () => {
     const chips = permissionChips([{ platform_id: 'recordatorios', role: 'editor' }, { platform_id: 'datos', role: 'viewer' }]);

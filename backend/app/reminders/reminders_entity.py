@@ -157,6 +157,11 @@ class DeliveryIds(_Body):
     delivery_ids: List[str] = Field(..., min_length=1, max_length=40)
 
 
+class MarkBody(DeliveryIds):
+    """R43: quién entregó el archivo. Si falta, es quien marca; si viene, debe ser destinatario (lo valida la regla)."""
+    delivered_by: Optional[str] = Field(None, max_length=254)
+
+
 class RejectBody(DeliveryIds):
     observation: str = Field(..., max_length=1000)          # el rango real (5-300) lo aplica R07 con su código
     template_id: Optional[str] = Field(None, max_length=40)
