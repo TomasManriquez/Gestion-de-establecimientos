@@ -15,6 +15,7 @@ import SetPassword from './components/SetPassword';
 import UsersPage from './components/users/UsersPage';
 import AccessGrantsPage from './components/access/AccessGrantsPage';
 import PortalPage from './components/portal/PortalPage';
+import RejectPage from '@/components/reminders/RejectPage';
 import DeliveryPage from '@/components/reminders/DeliveryPage';
 import RemindersPage from './components/reminders/RemindersPage';
 import { Toaster } from '@/components/ui/sonner';
@@ -123,6 +124,11 @@ export default function App() {
           <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" roles={['admin', 'editor', 'viewer']}
             message="Tu cuenta no tiene acceso al seguimiento de recordatorios. Si lo necesitas, solicítalo a un administrador." />}>
             <Route path="/recordatorios" element={<RemindersPage currentUser={currentUser} />} />
+          </Route>
+          {/* Rechazar es del editor: exige la capacidad `write` en la plataforma (el servidor la vuelve a exigir). */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" capability="write"
+            message="Tu cuenta no puede rechazar entregas. Si lo necesitas, solicítalo a un administrador." />}>
+            <Route path="/recordatorios/:id/rechazar" element={<RejectPage />} />
           </Route>
 
           {/* Pantalla del enlace del correo: sin rol en la plataforma; el servidor decide por el correo (R03/R04). */}

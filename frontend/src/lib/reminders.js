@@ -166,3 +166,58 @@ export const MARK_ERRORS = {
   forbidden_transition: 'Ese medio ya no se puede marcar.',
   not_found: 'No se encontró ese medio en el recordatorio.',
 };
+
+// ------------------------------------------------------------------------------------------------ rechazo
+export const NOTE_MIN = 5;
+export const NOTE_MAX = 300;
+/** Motivos frecuentes: agregan una frase al comentario (se puede editar). */
+export const REJECT_REASONS = ['Falta la firma', 'Archivo ilegible', 'Información incompleta', 'Versión desactualizada'];
+
+/** Lo que el editor puede rechazar: lo que el destinatario entregó y espera revisión. */
+export const rejectableItems = (reminder) => liveItems(reminder).filter((i) => i.status === 'under_review');
+
+/** Valida el comentario del rechazo (R07: de 5 a 300 caracteres, sin contar espacios de los bordes). */
+export const noteLength = (text) => text.trim().length;
+export const isValidNote = (text) => noteLength(text) >= NOTE_MIN && noteLength(text) <= NOTE_MAX;
+
+/** Agrega una frase al comentario: «Falta la firma.» (sin duplicar puntos ni pasar de NOTE_MAX). */
+export function addReason(text, reason) {
+  const base = text.trim().replace(/[.\s]*$/, '');
+  return `${base ? `${base}. ` : ''}${reason}.`.slice(0, NOTE_MAX);
+}
+
+/** Texto de `{plazo}` (R12), igual que `plazo_text` del backend. */
+export function plazoText(daysLeft) {
+  if (daysLeft > 1) return `quedan ${daysLeft} días hábiles`;
+  if (daysLeft === 1) return 'queda 1 día hábil';
+  if (daysLeft === 0) return 'vence hoy';
+  if (daysLeft === -1) return 'venció hace 1 día hábil';
+  return `venció hace ${-daysLeft} días hábiles`;
+}
+
+/** "2026-12-18" → "18 de diciembre de 2026" (R30). */
+export function longDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
+  return m ? `${Number(m[3])} de ${MONTHS[Number(m[2]) - 1]} de ${m[1]}` : '';
+}
+
+/**
+ * Vista previa del correo con la plantilla elegida. Es una aproximación en texto plano de lo que arma el servidor
+ * (`reminders_templates.render`): el correo real lo genera siempre el backend, que escapa y calcula los plazos.
+ */
+export function previewEmail(template, reminder, items, note) {
+  const values = {
+    instrumento: reminder.instrument, indicador: reminder.indicator_name, vencimiento: longDate(reminder.due_on),
+    dias_habiles: String(reminder.days_left), plazo: plazoText(reminder.days_left),
+  };
+  const fill = (s) => (s ?? '').replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all));
+  const blocks = (template?.blocks ?? []).flatMap((b) => {
+    if (b.type === 'texto') return [{ type: 'texto', text: fill(b.value) }];
+    if (b.type === 'medios') return [{ type: 'medios', items: items.map((i) => i.text) }];
+    if (b.type === 'nota') return note.trim() ? [{ type: 'nota', text: note.trim() }] : [{ type: 'nota', text: '', empty: true }];
+    if (b.type === 'boton') return [{ type: 'boton', text: b.value }];
+    if (b.type === 'carpeta') return [{ type: 'carpeta', text: 'Carpeta de Drive' }];
+    return [];
+  });
+  return { subject: fill(template?.subject).split(/\s+/).join(' ').trim(), blocks, hasNote: (template?.blocks ?? []).some((b) => b.type === 'nota') };
+}

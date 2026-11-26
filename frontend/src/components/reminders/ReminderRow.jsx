@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Calendar, Check, ChevronDown, Clock, ExternalLink, FileText, ListChecks, RotateCcw, Send, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -11,7 +12,7 @@ const shortDate = (iso) => {
   return m ? `${Number(m[3])} ${SHORT_MONTHS[Number(m[2]) - 1]}` : null;
 };
 
-function Item({ item, first, canReview, busy, onApprove, onReopen }) {
+function Item({ item, reminderId, first, canReview, busy, onApprove, onReopen }) {
   const state = ITEM_STATES[item.status] ?? ITEM_STATES.pending;
   const Icon = first ? ListChecks : FileText;
   return (
@@ -24,6 +25,13 @@ function Item({ item, first, canReview, busy, onApprove, onReopen }) {
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onApprove(item)}
           aria-label={`Aprobar ${item.text}`} className="min-h-11 text-success hover:text-success">
           <Check aria-hidden="true" />Aprobar
+        </Button>
+      )}
+      {canReview && item.status === 'under_review' && (
+        <Button asChild variant="ghost" size="sm" className="min-h-11 text-rose-700 hover:text-rose-800">
+          <Link to={`/recordatorios/${reminderId}/rechazar?medio=${encodeURIComponent(item.delivery_id)}`} aria-label={`Rechazar ${item.text}`}>
+            <XCircle aria-hidden="true" />Rechazar
+          </Link>
         </Button>
       )}
       {canReview && item.status === 'approved' && (
@@ -97,7 +105,7 @@ export default function ReminderRow({ reminder, open, onToggle, canManage, busy,
           <div className="mx-6 mb-2 mt-1.5 rounded-xl bg-[#eef5fb] px-5 py-1.5">
             <ul>
               {items.map((item, i) => (
-                <Item key={item.mdv_id} item={item} first={i === 0} canReview={canManage && !cancelled} busy={busy}
+                <Item key={item.mdv_id} item={item} reminderId={reminder.id} first={i === 0} canReview={canManage && !cancelled} busy={busy}
                   onApprove={(it) => onApprove(reminder, it)} onReopen={(it) => onReopen(reminder, it)} />
               ))}
             </ul>

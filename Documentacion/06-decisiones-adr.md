@@ -1015,7 +1015,7 @@ módulo existen ✅ el soporte de varios destinatarios y CC en `mail_service` (`
 plantillas (S1: `test_BE69_*`, `test_BE70_*`, `app/reminders/REGLAS.md`) la persistencia atómica y la carga
 inicial (S2: `test_BE71_*`, `test_BE72_*`) la API con sus accesos (S3: `test_BE73_*`, `03` §8.8, `04` §9.3.1) y el
 correo, el rechazo con aviso y el job diario (S4: `test_BE74_*`, `07` §4.2.2); la interfaz va por
-segmentos: el **seguimiento** (`/recordatorios`, `test_FE28_*`) ✅, la **entrega** (`/recordatorios/:id`, `test_FE29_*`) ✅ y, en `🧭 DISEÑO`, el rechazo, la
+segmentos: el **seguimiento** (`/recordatorios`, `test_FE28_*`) ✅, la **entrega** (`/recordatorios/:id`, `test_FE29_*`) ✅ el **rechazo** (`/recordatorios/:id/rechazar`, `test_FE30_*`) ✅ y, en `🧭 DISEÑO`, la
 creación y las plantillas, hasta que se implementen y un test lo verifique. Parte del brief `09`, que este ADR reemplaza donde
 difieren. El diseño de pantallas acordado está en el canvas «Recordatorios — vista de gestión» (seguimiento,
 creación, entrega, rechazo y plantillas).
