@@ -231,7 +231,7 @@ def test_BE73_recipient_marks_and_non_recipient_cannot(env):
     d = env.items(rem)
     one = list(d.values())[0]
     r = env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": [one]}, headers=env.h["ana"])
-    assert r.status_code == 200 and r.json() == {"done": [one], "failed": []}
+    assert r.status_code == 200 and r.json()["done"] == [one] and r.json()["failed"] == []
     assert env.c.get(f"{P}/{rem['id']}", headers=env.h["ana"]).json()["counts"] == {"under_review": 1, "pending": 2}
     for who in ("other", "editor", "viewer"):                                                        # ser editor no basta
         r = env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": [list(d.values())[1]]}, headers=env.h[who])
@@ -243,7 +243,7 @@ def test_BE73_mark_partial_batch_reports_failures_and_total_failure_is_an_error(
     a, b, _ = env.items(rem).values()
     env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": [a]}, headers=env.h["ana"])
     r = env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": [a, b]}, headers=env.h["ana"])
-    assert r.status_code == 200 and r.json() == {"done": [b], "failed": [{"delivery_id": a, "code": "invalid_transition"}]}
+    assert r.status_code == 200 and r.json()["done"] == [b] and r.json()["failed"] == [{"delivery_id": a, "code": "invalid_transition"}]
     r = env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": [a]}, headers=env.h["ana"])
     assert r.status_code == 409 and code(r) == "invalid_transition"
     assert env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": []}, headers=env.h["ana"]).status_code == 422

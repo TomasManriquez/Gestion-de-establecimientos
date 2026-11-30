@@ -150,6 +150,12 @@ class UsersService:
             doc = await db_service.db.users.find_one({"username": sub})
         return _stringify(doc) if doc else None
 
+    async def emails_with_role(self, platform_id: str, roles: List[str]) -> List[str]:
+        """Correos (en minúsculas, sin repetir) de las cuentas activas con alguno de esos roles en la plataforma."""
+        cursor = db_service.db.users.find({"status": "active", "access": {"$elemMatch": {
+            "platform_id": platform_id, "role": {"$in": list(roles)}}}})
+        return sorted({(u.get("email") or "").strip().casefold() async for u in cursor if u.get("email")})
+
     async def count_active_in_unit(self, unit_id: str) -> int:
         oid = _oid(unit_id)
         if oid is None:

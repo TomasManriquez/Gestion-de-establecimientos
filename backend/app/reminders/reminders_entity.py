@@ -81,6 +81,7 @@ class NoticeType(str, Enum):
     FINAL = "final"        # ventana final, un correo por día hábil
     OVERDUE = "overdue"    # pasada la fecha límite, un correo por día hábil
     MANUAL = "manual"      # «enviar ahora»; cuenta como el correo del día
+    REVIEW = "review"      # aviso a quienes revisan: alguien entregó (R45); no cuenta como correo del día
 
 
 class DirectoryKind(str, Enum):

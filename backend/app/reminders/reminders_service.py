@@ -21,6 +21,7 @@ from pymongo.errors import BulkWriteError, DuplicateKeyError
 from app.config import settings
 from app.mail.mail_service import MailError, mail_service
 from app.database.database_service import db_service
+from app.users.users_service import users_service
 from app.reminders.reminders_entity import (
     C_DELIVERIES, C_DIRECTORY, C_GROUPS, C_HOLIDAYS, C_INDICATORS, C_INSTRUMENTS, C_NOTICE_LOG, C_REMINDERS, C_TEAMS,
     C_TEMPLATES, PLATFORM_ID, Action, DeliveryStatus, DirectoryKind, NoticeType, Role,
@@ -31,7 +32,8 @@ from app.reminders.reminders_rules import (
     check_reminder_not_cancelled, check_template_choice, check_transition, derive_status, normalize_recipients,
     is_business_day, notice_for, plan_mdv_changes, today_in_santiago, validate_new_reminder, validate_observation,
 )
-from app.reminders.reminders_templates import Block, RenderContext, RenderItem, TemplateData, render, validate_template
+from app.reminders.reminders_templates import (
+    Block, RenderContext, RenderItem, TemplateData, render, render_review_notice, validate_template)
 
 S = DeliveryStatus
 
@@ -452,7 +454,37 @@ async def mark(reminder_id: str, delivery_ids: List[str], *, email: str, now: da
     result = await _batch(reminder_id, delivery_ids, one)
     if not result["done"] and result["failed"]:
         raise ReminderError(result["failed"][0]["code"])
-    return result
+    # R45: avisar a quienes revisan. Es de mejor esfuerzo: si el correo falla, la entrega ya quedó marcada.
+    return {**result, "review_notice": await notify_reviewers(doc, result["done"], deliverer, now)}
+
+
+async def reviewer_emails() -> List[str]:
+    """Correos de quienes pueden aprobar o rechazar: cuentas activas con rol `editor` o `admin` en la plataforma
+    `recordatorios` (se conceden en Usuarios › Accesos; no hay otra lista que mantener)."""
+    return await users_service.emails_with_role(PLATFORM_ID, [Role.ADMIN.value, Role.EDITOR.value])
+
+
+async def notify_reviewers(doc: dict, delivery_ids: List[str], deliverer: str, now: datetime) -> dict:
+    """R45. Un solo correo por acción de marcar, a todos los revisores, con lo entregado y quién lo entregó."""
+    rid = str(doc["_id"])
+    today = today_in_santiago(now)
+    try:
+        ids = [o for o in (_oid(i) for i in delivery_ids) if o is not None]
+        mdv_of = {str(d["_id"]): d["mdv_id"] async for d in db_service.db[C_DELIVERIES].find({"_id": {"$in": ids}})}
+        texts = {m["id"]: m["text"] for m in doc.get("mdvs", [])}
+        items = [texts[m] for m in mdv_of.values() if m in texts]
+        to = await reviewer_emails()
+        if not items or not to:
+            return {"sent": False, "recipients": len(to)}
+        subject, html, text = render_review_notice(
+            instrument=doc.get("instrument", ""), indicator=doc["indicator_name"], deliverer=deliverer, items=items,
+            url=f"{settings.PUBLIC_BASE_URL.rstrip('/')}/recordatorios")
+        await mail_service.send(to=to, subject=subject, html=html, text=text)
+    except (MailError, ReminderError) as exc:
+        await log_notice(rid, on=today, kind=NoticeType.REVIEW, recipients=0, ok=False, now=_stamp(now), error=exc.code)
+        return {"sent": False, "recipients": 0, "code": exc.code}
+    await log_notice(rid, on=today, kind=NoticeType.REVIEW, recipients=len(to), ok=True, now=_stamp(now))
+    return {"sent": True, "recipients": len(to)}
 
 
 async def reject(reminder_id: str, delivery_ids: List[str], *, observation: str, template_id: Optional[str], by: str,

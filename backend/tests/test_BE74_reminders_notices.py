@@ -87,6 +87,7 @@ def test_BE74_send_now_errors_and_permissions(env, mailbox):
     assert env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["ana"]).status_code == 403
     assert env.c.post(f"{P}/6600000000000000000000ff/send-now", headers=env.h["editor"]).status_code == 404
     env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": ids}, headers=env.h["ana"])
+    mailbox.messages.clear()                                                                     # aviso a revisores (R45)
     r = env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])
     assert r.status_code == 409 and code(r) == "nothing_to_send"                                  # todo en revisión: nada que recordar
     env.c.post(f"{P}/{rem['id']}/cancel", headers=env.h["editor"])
@@ -139,15 +140,16 @@ def test_BE74_create_and_send_now_still_creates_when_the_mail_fails(env, mailbox
 
 # ============================================================ rechazo con aviso a todos
 
-def _marked(env, n=2):
+def _marked(env, mailbox, n=2):
     rem = env.make(mdv_ids=env.mdvs[:n], to=["ana@slepllanquihue.cl", "b@slepllanquihue.cl"], cc=["jefa@slepllanquihue.cl"])
     ids = list(env.items(rem).values())
     env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": ids}, headers=env.h["ana"])
+    mailbox.messages.clear()                                                  # el aviso a revisores (R45) no es lo que se prueba aquí
     return rem, ids
 
 
 def test_BE74_reject_emails_every_recipient_with_the_comment_and_the_rejected_items(env, mailbox):
-    rem, ids = _marked(env)
+    rem, ids = _marked(env, mailbox)
     r = env.c.post(f"{P}/{rem['id']}/reject", json={"delivery_ids": [ids[1]], "observation": " Falta la <firma> "}, headers=env.h["editor"])
     assert r.status_code == 200 and r.json()["done"] == [ids[1]] and r.json()["notice"] == {"sent": 1, "failed": []}
     (m,) = mailbox.messages
@@ -161,14 +163,14 @@ def test_BE74_reject_emails_every_recipient_with_the_comment_and_the_rejected_it
 
 
 def test_BE74_reject_batch_with_one_comment_sends_one_mail(env, mailbox):
-    rem, ids = _marked(env)
+    rem, ids = _marked(env, mailbox)
     r = env.c.post(f"{P}/{rem['id']}/reject", json={"delivery_ids": ids, "observation": "Versión desactualizada"}, headers=env.h["editor"])
     assert r.json()["notice"]["sent"] == 1 and len(mailbox.messages) == 1
     assert all(t in mailbox.messages[0]["text"] for t in (rem["items"][0]["text"], rem["items"][1]["text"]))
 
 
 def test_BE74_rejection_is_saved_when_the_mail_fails_and_can_be_retried(env, mailbox):
-    rem, ids = _marked(env, 1)
+    rem, ids = _marked(env, mailbox, 1)
     mailbox.fail_with = MailError("mail_timeout")
     r = env.c.post(f"{P}/{rem['id']}/reject", json={"delivery_ids": ids, "observation": "Falta la firma"}, headers=env.h["editor"])
     assert r.status_code == 200 and r.json()["done"] == ids                                        # el rechazo quedó guardado
@@ -183,15 +185,16 @@ def test_BE74_rejection_is_saved_when_the_mail_fails_and_can_be_retried(env, mai
 
 
 def test_BE74_rejected_again_after_a_correction_notifies_again(env, mailbox):
-    rem, ids = _marked(env, 1)
+    rem, ids = _marked(env, mailbox, 1)
     env.c.post(f"{P}/{rem['id']}/reject", json={"delivery_ids": ids, "observation": "Primera vez"}, headers=env.h["editor"])
     env.c.post(f"{P}/{rem['id']}/mark", json={"delivery_ids": ids}, headers=env.h["ana"])
+    mailbox.messages[:] = [m for m in mailbox.messages if not m["subject"].startswith("Entrega por revisar")]   # R45
     r = env.c.post(f"{P}/{rem['id']}/reject", json={"delivery_ids": ids, "observation": "Segunda vez"}, headers=env.h["editor"])
     assert r.json()["notice"]["sent"] == 1 and len(mailbox.messages) == 2 and "Segunda vez" in mailbox.messages[1]["text"]
 
 
 def test_BE74_reject_template_must_be_a_rejection_template_and_validates_before_changing_anything(env, mailbox):
-    rem, ids = _marked(env, 1)
+    rem, ids = _marked(env, mailbox, 1)
     bad = env.c.post(f"{P}/{rem['id']}/reject", json={"delivery_ids": ids, "observation": "Falta firma", "template_id": env.template},
                      headers=env.h["editor"])
     assert bad.status_code == 422 and code(bad) == "template_not_found"
@@ -205,7 +208,7 @@ def test_BE74_reject_template_must_be_a_rejection_template_and_validates_before_
 
 
 def test_BE74_reject_without_comment_sends_nothing_and_changes_nothing(env, mailbox):
-    rem, ids = _marked(env, 1)
+    rem, ids = _marked(env, mailbox, 1)
     r = env.c.post(f"{P}/{rem['id']}/reject", json={"delivery_ids": ids, "observation": " "}, headers=env.h["editor"])
     assert r.status_code == 422 and mailbox.messages == []
 
@@ -284,6 +287,7 @@ def test_BE74_job_sends_nothing_for_cancelled_in_review_or_not_yet_started(env, 
     env.c.post(f"{P}/{cancelled['id']}/cancel", headers=env.h["editor"])
     review = _calendar_reminder(env, mdv_ids=[env.mdvs[1]])
     env.c.post(f"{P}/{review['id']}/mark", json={"delivery_ids": list(env.items(review).values())}, headers=env.h["ana"])
+    mailbox.messages.clear()                                                         # aviso a revisores (R45)
     future = _calendar_reminder(env, mdv_ids=[env.mdvs[2]], first_on="2026-12-01", second_on="2026-12-03")
     s = job("2026-11-23")
     assert s["sent"] == [] and s["considered"] == 1 and mailbox.messages == []          # ni el cancelado ni el que aún no empieza se consideran

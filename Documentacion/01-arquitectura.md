@@ -196,7 +196,7 @@ backend/app/
 ```
 
 Dirección de imports (ADR-013): `auth → users → {units, platforms, establishments, audit}` y
-`counterparts → users`, sin ciclos (un test lo verifica desde F4: `test_BE45_*`). Dos controllers componen servicios de dos módulos para
+`counterparts → users` y `reminders → users` (R45: correos de quienes revisan, vía `users_service.emails_with_role`), sin ciclos (un test lo verifica desde F4: `test_BE45_*`). Dos controllers componen servicios de dos módulos para
 evitar los ciclos `users ↔ units` y `users ↔ auth`. `mail` es infraestructura, al nivel de
 `database/`: los módulos de dominio no saben qué transporte de correo se usa.
 

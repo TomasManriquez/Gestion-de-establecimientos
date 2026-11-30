@@ -181,6 +181,23 @@ def render(t: TemplateData, ctx: RenderContext) -> Tuple[str, str, str]:
     return subject, body, "\n\n".join(text) + "\n"
 
 
+def render_review_notice(*, instrument: str, indicator: str, deliverer: str, items: Sequence[str], url: str) -> Tuple[str, str, str]:
+    """R45. Correo fijo (no es una plantilla editable) para quienes revisan: quién entregó, qué y el enlace al
+    seguimiento. Todo dato se escapa; el asunto es de una sola línea."""
+    subject = " ".join(f"Entrega por revisar: {indicator}".split())
+    lis = "".join(f'<li style="margin:0 0 6px">{escape(t)}</li>' for t in items)
+    html = ('<div style="font-family:Calibri,Arial,sans-serif;color:#17324d;font-size:15px;max-width:600px">'
+            f'<p style="margin:0 0 12px"><b>{escape(deliverer)}</b> entregó medios de verificación de '
+            f'<b>{escape(instrument)}</b> · {escape(indicator)}. Quedan por revisar:</p>'
+            f'<ul style="margin:0 0 12px;padding-left:20px">{lis}</ul>'
+            f'<p style="margin:0 0 12px"><a href="{escape(url)}" style="display:inline-block;padding:12px 22px;'
+            'background:#0872b8;color:#fff;font-weight:bold;text-decoration:none;border-radius:8px">Revisar entregas</a></p>'
+            f'<p style="margin:16px 0 0;font-size:11px;color:#5b6f82">{escape(FOOTER)}</p></div>')
+    text = (f"{deliverer} entregó medios de verificación de {instrument} · {indicator}. Quedan por revisar:\n"
+            + "\n".join(f"- {t}" for t in items) + f"\n\nRevisar entregas: {url}\n\n{FOOTER}\n")
+    return subject, html, text
+
+
 # ------------------------------------------------------------------ predeterminadas (se siembran en S2)
 
 DEFAULT_NOTICE = TemplateData(

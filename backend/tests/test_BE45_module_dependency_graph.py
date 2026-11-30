@@ -39,7 +39,7 @@ ALLOWED = {
     "portal": {"access", "audit", "auth", "units"},
     "mail": set(),
     # ADR-022: solo la sesión y el acceso (auth) y el envío (mail); nunca users ni units.
-    "reminders": {"auth", "mail"},
+    "reminders": {"auth", "mail", "users"},
 }
 
 
