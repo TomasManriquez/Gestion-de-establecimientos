@@ -77,7 +77,7 @@ async def create_reminder(clean: CleanReminder, *, created_by: str, now: datetim
         "to": list(clean.recipients.to), "cc": list(clean.recipients.cc),
         "first_on": clean.first.isoformat(), "second_on": clean.second.isoformat(), "due_on": clean.due.isoformat(),
         "drive_url": clean.drive_url, "template_id": clean.template_id, "note": clean.note,
-        "last_notice_on": None, "cancelled_at": None, "created_by": created_by, "created_at": now, "updated_at": now,
+        "last_notice_on": None, "first_sent": False, "cancelled_at": None, "created_by": created_by, "created_at": now, "updated_at": now,
     }
     try:
         await db_service.db[C_REMINDERS].insert_one(doc)
@@ -769,6 +769,9 @@ async def send_notice(reminder_id: str, kind: NoticeType, now: datetime) -> dict
         await release_notice(reminder_id, today, previous)
         await log_notice(reminder_id, on=today, kind=kind, recipients=0, ok=False, now=_stamp(now), error=code)
         raise ReminderError("mail_failed", code)
+    if kind == NoticeType.MANUAL and today < date.fromisoformat(doc["first_on"]):
+        # R44: enviar antes de la primera fecha ES el primer aviso; el job no lo repite ese día.
+        await db_service.db[C_REMINDERS].update_one({"_id": oid}, {"$set": {"first_sent": True}})
     await log_notice(reminder_id, on=today, kind=kind, recipients=count, ok=True, now=_stamp(now))
     return {"sent": True, "type": kind.value, "recipients": count}
 
@@ -827,7 +830,7 @@ async def run_daily(now: datetime) -> dict:
         last = doc.get("last_notice_on")
         kind = notice_for(today, first=date.fromisoformat(doc["first_on"]), second=date.fromisoformat(doc["second_on"]),
                           due=date.fromisoformat(doc["due_on"]), holidays=hol, last_notice_on=date.fromisoformat(last) if last else None,
-                          has_open=open_exists, cancelled=False)
+                          has_open=open_exists, cancelled=False, first_sent=bool(doc.get("first_sent")))
         if kind is None:
             continue
         try:

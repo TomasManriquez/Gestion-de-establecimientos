@@ -966,7 +966,7 @@ Los índices se crean en `DatabaseService.ensure_indexes`.
 {"_id":"ObjectId","teams":["slug"],"indicator_id":"id","indicator_name":"copia del texto",
  "mdvs":[{"id":"hex","text":"copia del texto"}],"to":["correo"],"cc":["correo"],
  "first_on":"AAAA-MM-DD","second_on":"AAAA-MM-DD","due_on":"AAAA-MM-DD","drive_url":"https://drive.google.com/…",
- "template_id":"id","note":"string ≤ 300","last_notice_on":"AAAA-MM-DD | null","cancelled_at":"ISODate | null",
+ "template_id":"id","note":"string ≤ 300","last_notice_on":"AAAA-MM-DD | null","first_sent":"bool (R44: un «enviar ahora» antes de first_on ya fue el primer aviso)","cancelled_at":"ISODate | null",
  "created_by":"id","created_at":"ISODate","updated_at":"ISODate"}
 // reminder_deliveries: una por (recordatorio, MdV)
 {"_id":"ObjectId","reminder_id":"id","mdv_id":"hex","status":"pending|under_review|approved|rejected|cancelled",

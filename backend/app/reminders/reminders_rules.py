@@ -193,18 +193,19 @@ def final_window(due: date, holidays: Set[date]) -> Tuple[date, ...]:
 
 
 def notice_for(today: date, *, first: date, second: date, due: date, holidays: Set[date],
-               last_notice_on: Optional[date], has_open: bool, cancelled: bool) -> Optional[NoticeType]:
+               last_notice_on: Optional[date], has_open: bool, cancelled: bool, first_sent: bool = False) -> Optional[NoticeType]:
     """R13. Aviso automático que toca hoy, o `None`. Máximo uno por día y por recordatorio; nunca en días no
     hábiles; nunca si está cancelado o no queda nada abierto (lo en revisión no se recuerda). Después de la
     fecha límite sigue uno por día hábil, como vencido, hasta cumplir o cancelar. Si el segundo aviso cae dentro
     de la ventana final, sale como aviso urgente (`FINAL`). El segundo aviso es de su fecha: un «enviar ahora»
-    anterior no lo reemplaza (R14)."""
+    anterior no lo reemplaza (R14). En cambio, un «enviar ahora» hecho antes de la primera fecha **sí es** el primer
+    aviso (`first_sent`, R44): ese día no sale otro."""
     if cancelled or not has_open or last_notice_on == today or not is_business_day(today, holidays):
         return None
     if today < first:
         return None
     if today == first:
-        return NoticeType.FIRST
+        return None if first_sent else NoticeType.FIRST
     in_window = today in final_window(due, holidays)
     if today == second:
         return NoticeType.FINAL if in_window else NoticeType.SECOND
@@ -218,7 +219,8 @@ def notice_for(today: date, *, first: date, second: date, due: date, holidays: S
 def check_manual_send(*, has_open: bool, cancelled: bool) -> NoticeType:
     """R14. «Enviar ahora» se permite cualquier día y aunque ya haya salido un aviso hoy (es la excepción), pero
     cuenta como el correo del día: después, `notice_for` devuelve `None` hasta mañana. **No reemplaza al segundo
-    aviso**: si se envía entre el primero y el segundo, el segundo sale igual en su fecha."""
+    aviso**: si se envía entre el primero y el segundo, el segundo sale igual en su fecha. Si se envía **antes de la
+    primera fecha**, es el primer aviso (R44)."""
     check_reminder_not_cancelled(cancelled)
     if not has_open:
         raise ReminderError("nothing_to_send")

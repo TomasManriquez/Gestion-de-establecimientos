@@ -248,9 +248,31 @@ def test_BE74_R13_second_notice_inside_the_final_window_goes_out_as_urgent(env, 
     assert sent(job("2026-12-16")) == [(rem["id"], "final")]
 
 
+def test_BE74_R44_send_now_before_the_first_date_is_the_first_notice(env, mailbox):
+    rem = _calendar_reminder(env)                                                       # primero 23/11, segundo 3/12
+    env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])                    # 20/11, antes del primero
+    assert len(mailbox.messages) == 1
+    assert job("2026-11-23")["sent"] == [] and len(mailbox.messages) == 1               # el primero ya salió: no se repite
+    assert env.db.reminders.docs[0]["first_sent"] is True
+    assert sent(job("2026-12-03")) == [(rem["id"], "second")]                           # el segundo no cambia
+
+
+def test_BE74_R44_create_and_send_now_does_not_send_the_first_again_on_its_date(env, mailbox):
+    r = env.create(send_now=True)                                                       # hoy 20/11; primero 23/11
+    assert r.status_code == 201 and len(mailbox.messages) == 1
+    assert job("2026-11-23")["sent"] == [] and len(mailbox.messages) == 1
+
+
+def test_BE74_R44_a_failed_send_now_does_not_consume_the_first_notice(env, mailbox):
+    mailbox.fail_with = MailError("mail_send_failed")
+    env.create(send_now=True)
+    assert env.db.reminders.docs[0]["first_sent"] is False
+    mailbox.fail_with = None
+    assert [t for _, t in sent(job("2026-11-23"))] == ["first"]
+
+
 def test_BE74_R14_send_now_between_first_and_second_does_not_replace_the_second(env, mailbox):
     rem = _calendar_reminder(env)
-    env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])                    # 20/11, antes del primero
     assert sent(job("2026-11-23")) == [(rem["id"], "first")]
     with patch.object(reminders_controller, "_now", lambda: at("2026-11-27")):
         env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])               # entre el primero y el segundo

@@ -34,7 +34,7 @@ aplica con los datos guardados. Las marcadas **(propuesta)** no salieron de una 
 | R11 | Día hábil: lunes a viernes que no sea feriado (`reminder_holidays`). |
 | R12 | `{dias_habiles}`: días hábiles después de hoy hasta la fecha límite inclusive; 0 = vence hoy; negativo = días hábiles vencido. `{plazo}` lo dice en palabras. |
 | R13 | Aviso automático, uno por día hábil como máximo: primer aviso, segundo aviso, ventana final (los últimos 5 días hábiles **hasta la fecha límite inclusive**) y, pasada la fecha, **vencido** cada día hábil hasta cumplir o cancelar. **Si el segundo aviso cae dentro de la ventana final, sale como aviso urgente** (el mismo tipo que la ventana). No sale si no queda nada abierto o si ya salió uno hoy. |
-| R14 | «Enviar ahora» se puede cualquier día, aunque ya haya salido uno, pero **cuenta como el correo del día**. **No reemplaza al segundo aviso:** enviado entre el primero y el segundo, el segundo sale igual en su fecha. Falla si no hay nada abierto. |
+| R14 | «Enviar ahora» se puede cualquier día, aunque ya haya salido uno, pero **cuenta como el correo del día**. **No reemplaza al segundo aviso:** enviado entre el primero y el segundo, el segundo sale igual en su fecha. Enviado **antes de la primera fecha**, es el primer aviso (R44). Falla si no hay nada abierto. |
 | R15 | Estado derivado: `cancelled`; si hay algo abierto, `alert` (≤ 5 días hábiles o vencido) o `pending`; si no, `review` si hay algo en revisión; si no, `done`. Las entregas canceladas no cuentan. |
 
 ## Formulario (crear y editar)
@@ -84,3 +84,4 @@ aplica con los datos guardados. Las marcadas **(propuesta)** no salieron de una 
 | R41 | «Crear y enviar ahora» crea y envía como «enviar ahora» (R14); si el correo falla, el recordatorio queda creado. La primera fecha sigue siendo posterior a hoy (R18). |
 | R42 | El job es idempotente: dos ejecuciones simultáneas o repetidas el mismo día envían un solo correo por recordatorio (reserva atómica de `last_notice_on`). |
 | R43 | **Quién entregó el archivo.** Al marcar se guarda `delivered_by` (por defecto quien marca; si se indica otra persona, debe ser destinataria, si no `invalid_deliverer` y no cambia nada) y `delivered_at`. Quien marca queda siempre en `history.by`, tomado de la sesión: lo declarado no suplanta a nadie. Rechazar o reabrir no lo borra; volver a marcar lo reemplaza. |
+| R44 | **«Enviar ahora» antes de la primera fecha es el primer aviso.** Si se envía (o se crea con «Crear y enviar ahora», R41) cuando hoy es anterior a `first_on`, el recordatorio queda con `first_sent` y el job no envía otro el día de `first_on`. Solo se marca si el correo salió. El segundo aviso y la ventana final no cambian. |
