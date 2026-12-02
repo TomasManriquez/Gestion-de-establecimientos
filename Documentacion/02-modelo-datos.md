@@ -974,7 +974,7 @@ Los índices se crean en `DatabaseService.ensure_indexes`.
  "history":[{"from":"…","to":"…","by":"correo","at":"ISODate","note":"string","delivered_by":"correo (solo al marcar)"}],
  "created_at":"ISODate","updated_at":"ISODate"}
 // reminder_notice_log: solo agregado
-{"reminder_id":"id","on":"AAAA-MM-DD","type":"first|second|final|overdue|manual","recipients":3,"ok":true,"error":"código","at":"ISODate"}
+{"reminder_id":"id","on":"AAAA-MM-DD","type":"first|second|final|overdue|manual|review","recipients":3,"ok":true,"error":"código","at":"ISODate"}
 // reminder_holidays: _id = la fecha ISO        reminder_instruments: {abbr, name, legacy_id, active}
 // reminder_teams: {slug, name, active}
 // reminder_indicators: {legacy_id, instrument_id, team_slugs, name, active,
