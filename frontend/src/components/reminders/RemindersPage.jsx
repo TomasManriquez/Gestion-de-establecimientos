@@ -65,7 +65,7 @@ export default function RemindersPage({ currentUser }) {
   };
 
   const rowProps = {
-    canManage, busy,
+    canManage, canAudit: can(currentUser, 'recordatorios', 'manage'), busy,
     onApprove: (r, item) => run(() => remindersApi.approve(r.id, [item.delivery_id]), 'Medio aprobado'),
     onReopen: (r, item) => run(() => remindersApi.reopen(r.id, [item.delivery_id]), 'Medio reabierto: vuelve a revisión'),
     onSendNow: (r) => run(() => remindersApi.sendNow(r.id), (res) => `Correo enviado a ${res.recipients} ${res.recipients === 1 ? 'destinatario' : 'destinatarios'}`),

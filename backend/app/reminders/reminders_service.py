@@ -11,6 +11,7 @@ Garantías que descansan en la base de datos, no en una comprobación previa:
   - un recordatorio recibe como máximo un correo por día: reserva condicional sobre `last_notice_on` (R13/R14).
 No hay transacciones (Mongo en un solo nodo): la creación compensa a mano si falla a medias.
 """
+import logging
 import re
 from datetime import date, datetime
 from typing import Dict, Iterable, List, Optional, Set, Tuple
@@ -36,6 +37,9 @@ from app.reminders.reminders_templates import (
     Block, RenderContext, RenderItem, TemplateData, render, render_review_notice, validate_template)
 
 S = DeliveryStatus
+
+
+logger = logging.getLogger(__name__)
 
 
 def _oid(value) -> Optional[ObjectId]:
@@ -154,6 +158,8 @@ async def log_notice(reminder_id: str, *, on: date, kind: NoticeType, recipients
     await db_service.db[C_NOTICE_LOG].insert_one({
         "reminder_id": reminder_id, "on": on.isoformat(), "type": kind.value, "recipients": recipients,
         "ok": ok, "error": error, "at": now})
+    (logger.info if ok else logger.warning)("reminder notice reminder=%s type=%s on=%s ok=%s recipients=%s error=%s",
+                                            reminder_id, kind.value, on.isoformat(), ok, recipients, error or "-")
 
 
 # ======================================================================================= lecturas y formato
@@ -285,6 +291,16 @@ async def get_reminder(reminder_id: str, now: datetime) -> Optional[dict]:
     oid = _oid(reminder_id)
     doc = None if oid is None else await db_service.db[C_REMINDERS].find_one({"_id": oid})
     return None if doc is None else (await _views([doc], now))[0]
+
+
+async def list_notices(reminder_id: str, limit: int = 100) -> Optional[list]:
+    """Envíos del recordatorio, el más reciente primero (R46). `None` si no existe."""
+    oid = _oid(reminder_id)
+    if oid is None or await db_service.db[C_REMINDERS].find_one({"_id": oid}, {"_id": 1}) is None:
+        return None
+    rows = [r async for r in db_service.db[C_NOTICE_LOG].find({"reminder_id": reminder_id}).sort("at", -1).limit(limit)]
+    return [{"on": r["on"], "type": r["type"], "recipients": r.get("recipients", 0), "ok": bool(r.get("ok")),
+             "error": r.get("error", ""), "at": r["at"].isoformat() if hasattr(r["at"], "isoformat") else r["at"]} for r in rows]
 
 
 # ======================================================================================= recordatorios

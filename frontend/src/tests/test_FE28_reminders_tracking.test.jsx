@@ -13,6 +13,7 @@ import axios from 'axios';
 import AppLayout from '@/components/AppLayout';
 import RequireAccess from '@/components/RequireAccess';
 import RemindersPage from '@/components/reminders/RemindersPage';
+import ReminderRow from '@/components/reminders/ReminderRow';
 import {
   applyFilters, dueText, filterOptions, formatDueDate, inTab, summarize, tabCounts, teamProgress, timelinePoints,
 } from '@/lib/reminders';
@@ -271,5 +272,32 @@ describe('FE28: acceso y navegación', () => {
     unmount();
     guard(viewer);
     expect(screen.getByText('Seguimiento')).toBeInTheDocument();
+  });
+});
+
+describe('FE28: envíos (vista del administrador)', () => {
+  const NOTICES = [
+    { on: '2026-12-02', type: 'manual', recipients: 3, ok: true, error: '', at: '2026-12-02T15:00:00' },
+    { on: '2026-12-01', type: 'second', recipients: 0, ok: false, error: 'smtp_down', at: '2026-12-01T12:00:00' },
+  ];
+  const row = (props) => render(<MemoryRouter><ReminderRow reminder={REM_N} open onToggle={() => {}} canManage busy={false}
+    onApprove={() => {}} onReopen={() => {}} onSendNow={() => {}} onCancel={() => {}} {...props} /></MemoryRouter>);
+  const REM_N = { id: 'r1', status: 'pending', instrument: 'CDC', indicator_name: 'Ind', teams: [{ name: 'DAF' }], to: ['a@x.cl'], cc: [],
+    items: [], due_on: '2026-12-18', days_left: 4, drive_url: 'https://d', last_notice_on: '2026-12-02' };
+
+  it('FE28-N: el administrador ve cada envío con su resultado', async () => {
+    axios.get.mockResolvedValue({ data: NOTICES });
+    row({ canAudit: true });
+    expect(await screen.findByText('Envío manual')).toBeInTheDocument();
+    expect(screen.getByText('3 destinatarios')).toBeInTheDocument();
+    expect(screen.getByText('smtp_down')).toBeInTheDocument();
+    expect(axios.get).toHaveBeenCalledWith('/api/v1/reminders/r1/notices');
+  });
+
+  it('FE28-O: quien no administra no ve la lista ni la consulta', () => {
+    axios.get.mockClear();
+    row({ canAudit: false });
+    expect(screen.queryByRole('region', { name: 'Envíos de correo' })).toBeNull();
+    expect(axios.get).not.toHaveBeenCalled();
   });
 });

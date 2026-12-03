@@ -99,6 +99,7 @@ RBAC = [
     ("POST", f"{P}/6600000000000000000000ff/reject", {"admin", "editor"}),
     ("POST", f"{P}/groups", {"admin", "editor"}),
     ("DELETE", f"{P}/groups/6600000000000000000000ff", {"admin", "editor"}),
+    ("GET", f"{P}/6600000000000000000000ff/notices", {"admin"}),
     ("POST", f"{P}/templates", {"admin"}),
     ("PUT", f"{P}/templates/6600000000000000000000ff", {"admin"}),
     ("PATCH", f"{P}/indicators/6600000000000000000000ff", {"admin"}),

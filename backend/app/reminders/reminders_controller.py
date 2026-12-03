@@ -224,6 +224,14 @@ async def remove_holiday(day: str, ctx: AccessContext = _ADMIN):
     await _run(svc.remove_holiday(day))
 
 
+@router.get("/{reminder_id}/notices")
+async def list_notices(reminder_id: str, ctx: AccessContext = _ADMIN):
+    rows = await svc.list_notices(reminder_id)
+    if rows is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail={"code": "not_found", "message": "No encontrado"})
+    return rows
+
+
 # ------------------------------------------------------------------------------------------------ detalle
 # Va al final: `/{reminder_id}` casaría con cualquier ruta de un solo segmento declarada después.
 @router.get("/{reminder_id}")

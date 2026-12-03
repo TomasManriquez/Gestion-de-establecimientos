@@ -56,3 +56,26 @@ def test_BE77_nothing_is_sent_when_nothing_was_marked_or_nobody_reviews(env, mai
         u["access"] = [a for a in u["access"] if a["platform_id"] != "recordatorios"]
     r = _mark(env, rem2, [list(env.items(rem2).values())[0]])
     assert r.json()["review_notice"] == {"sent": False, "recipients": 0} and len(_reviews(mailbox)) == 1
+
+
+def test_BE77_admin_reads_the_notice_log_newest_first(env, mailbox):
+    rem = env.make()
+    env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])
+    _mark(env, rem, [list(env.items(rem).values())[0]])
+    rows = env.c.get(f"{P}/{rem['id']}/notices", headers=env.h["admin"]).json()
+    assert sorted(r["type"] for r in rows) == ["manual", "review"] and all(r["ok"] for r in rows)
+    for i, row in enumerate(env.db.reminder_notice_log.docs):                                  # el reloj de prueba es fijo: se separan
+        row["at"] = row["at"].replace(minute=i)
+    rows = env.c.get(f"{P}/{rem['id']}/notices", headers=env.h["admin"]).json()
+    assert [r["at"] for r in rows] == sorted((r["at"] for r in rows), reverse=True)
+    assert set(rows[0]) == {"on", "type", "recipients", "ok", "error", "at"}
+    assert env.c.get(f"{P}/{rem['id']}/notices", headers=env.h["editor"]).status_code == 403
+    assert env.c.get(f"{P}/6600000000000000000000ff/notices", headers=env.h["admin"]).status_code == 404
+
+
+def test_BE77_failed_send_is_logged_by_the_app(env, mailbox, caplog):
+    rem = env.make()
+    mailbox.fail_with = MailError("smtp_down")
+    with caplog.at_level("WARNING"):
+        env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])
+    assert any("ok=False" in r.message and "reminder notice" in r.message for r in caplog.records)

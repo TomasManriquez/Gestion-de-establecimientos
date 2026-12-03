@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ITEM_STATES, REMINDER_STATES, countItems, deliveredLabel, dueText, formatDueDate, liveItems } from '@/lib/reminders';
 import { ItemSegments, countsLabel } from './Bars';
+import NoticeLog from './NoticeLog';
 
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const shortDate = (iso) => {
@@ -57,7 +58,7 @@ function Item({ item, reminderId, first, canReview, busy, onApprove, onReopen })
  * Un recordatorio: toda la fila es un botón que abre o cierra el detalle de sus medios (aria-expanded). Los textos
  * siempre caben en su contenedor: se parten con `break-words` y las columnas se envuelven en pantallas angostas.
  */
-export default function ReminderRow({ reminder, open, onToggle, canManage, busy, onApprove, onReopen, onSendNow, onCancel }) {
+export default function ReminderRow({ reminder, open, onToggle, canManage, canAudit = false, busy, onApprove, onReopen, onSendNow, onCancel }) {
   const state = REMINDER_STATES[reminder.status] ?? REMINDER_STATES.pending;
   const counts = countItems([reminder]);
   const items = liveItems(reminder);
@@ -113,6 +114,7 @@ export default function ReminderRow({ reminder, open, onToggle, canManage, busy,
               ))}
             </ul>
           </div>
+          {canAudit && open && <NoticeLog reminderId={reminder.id} refreshKey={`${reminder.last_notice_on}|${busy}`} />}
           <div className="mx-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2">
             <p className="min-w-0 break-words text-[13px] text-slep-muted">
               {recipients} {recipients === 1 ? 'destinatario' : 'destinatarios'} · {last ? `último correo ${last}` : 'sin correos enviados'}

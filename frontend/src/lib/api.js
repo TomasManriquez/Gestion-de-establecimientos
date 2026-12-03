@@ -144,6 +144,7 @@ export const remindersApi = {
     { delivery_ids: deliveryIds, observation, template_id: templateId || null }).then(data),
   approve: (id, deliveryIds) => axios.post(`/api/v1/reminders/${id}/approve`, { delivery_ids: deliveryIds }).then(data),
   reopen: (id, deliveryIds) => axios.post(`/api/v1/reminders/${id}/reopen`, { delivery_ids: deliveryIds }).then(data),
+  notices: (id) => axios.get(`/api/v1/reminders/${id}/notices`).then(data),
   sendNow: (id) => axios.post(`/api/v1/reminders/${id}/send-now`).then(data),
   cancel: (id) => axios.post(`/api/v1/reminders/${id}/cancel`).then(data),
 };
