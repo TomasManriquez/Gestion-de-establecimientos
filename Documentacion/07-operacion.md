@@ -336,11 +336,16 @@ Imprime un resumen JSON (`date`, `business_day`, `considered`, `sent`, `skipped`
 recordatorio falló. Es **idempotente**: cada recordatorio reserva su correo del día antes de enviar, así que correrlo
 dos veces el mismo día no duplica nada, y un envío fallido devuelve la reserva y el siguiente intento lo reenvía. El
 propio job decide si hoy es día hábil (calendario y feriados de `reminder_holidays`, fecha de `America/Santiago`),
-así que es seguro correrlo todos los días. Crontab del host, por ejemplo a las 07:30 de lunes a viernes:
+así que es seguro correrlo todos los días. Crontab del host, a las 08:30 de lunes a viernes (sábados, domingos y
+feriados el job no envía nada y devuelve `business_day: false`):
 
 ```
-30 7 * * 1-5  cd /ruta/al/repo && docker compose -f docker-compose.prod.yml exec -T backend python scripts/run_reminders_job.py >> /var/log/reminders-job.log 2>&1
+CRON_TZ=America/Santiago
+30 8 * * 1-5  cd /ruta/al/repo && docker compose -f docker-compose.prod.yml exec -T backend python scripts/run_reminders_job.py >> /var/log/reminders-job.log 2>&1
 ```
+
+El cron usa la hora del **servidor**: si éste está en UTC, sin `CRON_TZ` las `08:30` serían las 05:30 en Chile
+(compruébalo con `date`). El job calcula el día con la hora de Santiago, pero no sabe a qué hora lo despertaron.
 
 El correo sale por `mail_service` (`MAIL_MODE`, ADR-012 y ADR-017) y su enlace usa `PUBLIC_BASE_URL`. Para ver cómo
 llega **antes del primer aviso real**, sin tocar la base: `python scripts/send_test_notice.py persona@slepllanquihue.cl`
@@ -348,6 +353,14 @@ llega **antes del primer aviso real**, sin tocar la base: `python scripts/send_t
 código (`mail_timeout`, `mail_auth_failed`…) y, en un rechazo, el editor lo reintenta desde el panel. ⚠️ **NO
 VERIFICADO**: cuántos destinatarios admite un mismo mensaje por SMTP o Gmail y cómo se comporta con los alias del
 dominio; el tope propio es de 50 por recordatorio (`MAX_RECIPIENTS`). Se comprueba con un envío real.
+
+**Dónde ver los envíos (R46).** Cada correo (aviso, envío manual, rechazo, aviso a revisores) queda en
+`reminder_notice_log` y como línea `reminder notice … ok=…` en el log de la aplicación (`docker logs`; nivel
+`warning` si falló). El administrador los ve también en el seguimiento, al abrir un recordatorio («Envíos»), o con
+`GET /api/v1/reminders/{id}/notices`. La ejecución diaria queda en `/var/log/reminders-job.log`.
+
+**Verificado con un envío real** (2026-12-04): `send_test_notice.py` con `MAIL_MODE=smtp` y la casilla remitente
+dedicada llegó a la bandeja. Con `MAIL_MODE=console` solo escribe en el log y no envía nada.
 
 ### 4.3 Planilla origen
 
