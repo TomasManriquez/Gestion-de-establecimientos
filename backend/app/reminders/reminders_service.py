@@ -249,6 +249,7 @@ def _view(doc: dict, deliveries: List[dict], teams: Dict[str, str], holidays: Se
             "second_on": doc["second_on"], "due_on": doc["due_on"], "days_left": left,
             "status": derive_status(statuses, cancelled=cancelled, days_left=left).value, "drive_url": doc["drive_url"],
             "template_id": doc["template_id"], "note": doc["note"], "last_notice_on": doc.get("last_notice_on"),
+            "notice_today": doc.get("last_notice_on") == today.isoformat(),
             "cancelled": cancelled, "created_by": doc["created_by"], "created_at": doc["created_at"]}
 
 

@@ -189,6 +189,23 @@ describe('FE28: página de seguimiento', () => {
     expect(screen.getByRole('button', { name: 'Enviar ahora' })).not.toBeDisabled();
   });
 
+  it('FE28-P: si ya salió un correo hoy, «Enviar ahora» pide confirmar antes de mandar otro', async () => {
+    mockList([{ ...R_ALERT, notice_today: true }]);
+    axios.post.mockResolvedValue({ data: { sent: true, recipients: 3 } });
+    const user = userEvent.setup();
+    renderPage(editor);
+    await screen.findAllByRole('article');
+    await user.click(screen.getByRole('button', { name: /Licencias médicas/ }));
+    await user.click(screen.getByRole('button', { name: 'Enviar ahora' }));
+    expect(await screen.findByText(/ya envió un correo hoy/i)).toBeInTheDocument();
+    expect(axios.post).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(axios.post).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Enviar ahora' }));
+    await user.click(await screen.findByRole('button', { name: 'Enviar de todos modos' }));
+    await waitFor(() => expect(axios.post).toHaveBeenCalledWith('/api/v1/reminders/r1/send-now'));
+  });
+
   it('FE28-K: cancelar pide confirmación y solo entonces llama al servidor', async () => {
     mockList(ALL);
     axios.post.mockResolvedValue({ data: { ...R_ALERT, status: 'cancelled' } });

@@ -30,6 +30,7 @@ export default function RemindersPage({ currentUser }) {
   const [openIds, setOpenIds] = useState({});
   const [busy, setBusy] = useState(false);
   const [toCancel, setToCancel] = useState(null);
+  const [toResend, setToResend] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -64,11 +65,13 @@ export default function RemindersPage({ currentUser }) {
     }
   };
 
+  const sendNow = (r) => run(() => remindersApi.sendNow(r.id), (res) => `Correo enviado a ${res.recipients} ${res.recipients === 1 ? 'destinatario' : 'destinatarios'}`);
+
   const rowProps = {
     canManage, canAudit: can(currentUser, 'recordatorios', 'manage'), busy,
     onApprove: (r, item) => run(() => remindersApi.approve(r.id, [item.delivery_id]), 'Medio aprobado'),
     onReopen: (r, item) => run(() => remindersApi.reopen(r.id, [item.delivery_id]), 'Medio reabierto: vuelve a revisión'),
-    onSendNow: (r) => run(() => remindersApi.sendNow(r.id), (res) => `Correo enviado a ${res.recipients} ${res.recipients === 1 ? 'destinatario' : 'destinatarios'}`),
+    onSendNow: (r) => (r.notice_today ? setToResend(r) : sendNow(r)),
     onCancel: (r) => setToCancel(r),
   };
 
@@ -111,6 +114,21 @@ export default function RemindersPage({ currentUser }) {
       <TeamProgress teams={teams} />
       <ReminderList rows={rows} counts={counts} tab={tab} onTab={setTab} filters={filters} options={options}
         onFilter={(key, value) => setFilters((f) => ({ ...f, [key]: value }))} openIds={openIds} onToggle={toggle} rowProps={rowProps} />
+
+      <AlertDialog open={Boolean(toResend)} onOpenChange={(next) => !next && setToResend(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Ya se envió un correo hoy</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {toResend?.indicator_name}. Este recordatorio ya envió un correo hoy. ¿Quieres enviar otro igual a sus destinatarios?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Volver</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const r = toResend; setToResend(null); sendNow(r); }}>Enviar de todos modos</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={Boolean(toCancel)} onOpenChange={(next) => !next && setToCancel(null)}>
         <AlertDialogContent>

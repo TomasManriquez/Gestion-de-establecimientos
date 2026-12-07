@@ -282,6 +282,14 @@ def test_BE74_R14_send_now_between_first_and_second_does_not_replace_the_second(
     assert sent(job("2026-12-03")) == [(rem["id"], "second")]                          # el segundo sale igual en su fecha
 
 
+def test_BE74_R14_the_reminder_tells_whether_a_notice_already_went_out_today(env, mailbox):
+    rem = env.make()
+    get = lambda: env.c.get(f"{P}/{rem['id']}", headers=env.h["editor"]).json()["notice_today"]
+    assert get() is False
+    env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])
+    assert get() is True                                                                  # la pantalla pide confirmar otro envío
+
+
 def test_BE74_R14_send_now_on_the_day_of_a_notice_takes_that_days_slot(env, mailbox):
     """Un solo correo por día: si «enviar ahora» sale el mismo día que toca el segundo aviso, ese correo ES el del día
     (mismo contenido) y el job no manda otro; el siguiente es el de la ventana final."""
