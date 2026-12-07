@@ -17,13 +17,13 @@ def ctx(fake_db):
 
 
 @pytest.mark.asyncio
-async def test_BE40_bootstrap_seeds_three_platforms(fake_db):
+async def test_BE40_bootstrap_seeds_the_known_platforms(fake_db):
     await platforms_service.ensure_bootstrap_platforms()
     await platforms_service.ensure_bootstrap_platforms()                  # idempotente
     docs = {d["_id"]: d for d in fake_db.platforms.docs}
-    assert set(docs) == {"iam", "datos", "selloverde"}
+    assert set(docs) == {"iam", "datos", "selloverde", "recordatorios"}
     assert docs["iam"]["roles"] == ["admin"]                              # iam solo tiene admin (C12)
-    assert docs["datos"]["roles"] == docs["selloverde"]["roles"] == ["admin", "editor", "viewer"]
+    assert docs["datos"]["roles"] == docs["selloverde"]["roles"] == docs["recordatorios"]["roles"] == ["admin", "editor", "viewer"]
     assert all(d["status"] == "active" for d in docs.values())
 
 
@@ -38,7 +38,7 @@ def test_BE40_list_platforms(ctx):
     c, h, db = ctx
     r = c.get("/api/platforms", headers=h)
     assert r.status_code == 200
-    assert [p["_id"] for p in r.json()] == ["datos", "iam", "selloverde"]          # _id es el slug estable
+    assert [p["_id"] for p in r.json()] == ["datos", "iam", "recordatorios", "selloverde"]          # _id es el slug estable
     assert {"_id", "name", "base_url", "roles", "status"} == set(r.json()[0])
 
 

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import UnitSelect, { ALL } from './UnitSelect';
 
 const KINDS = [['slep', 'Funcionarios SLEP'], ['establishment', 'Establecimientos']];
-const PLATFORMS = [['datos', 'Datos'], ['selloverde', 'Sello Verde'], ['iam', 'Usuarios']];
+const PLATFORMS = [['datos', 'Datos'], ['selloverde', 'Sello Verde'], ['recordatorios', 'Recordatorios'], ['iam', 'Usuarios']];
 const ROLES = [['admin', 'Admin'], ['editor', 'Editor'], ['viewer', 'Viewer']];
 const STATUSES = [['active', 'Activo'], ['invited', 'Invitado'], ['disabled', 'Inactivo']];
 

@@ -38,6 +38,8 @@ ALLOWED = {
     "vault": {"access", "audit", "auth", "establishments"},
     "portal": {"access", "audit", "auth", "units"},
     "mail": set(),
+    # ADR-022: solo la sesión y el acceso (auth) y el envío (mail); nunca users ni units.
+    "reminders": {"auth", "mail", "users"},
 }
 
 

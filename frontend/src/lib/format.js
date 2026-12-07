@@ -39,7 +39,7 @@ export const initialsOf = (user) =>
 
 export const fullNameOf = (user) => `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim();
 
-export const PLATFORM_LABELS = { iam: 'Usuarios', datos: 'Datos', selloverde: 'Sello Verde' };
+export const PLATFORM_LABELS = { iam: 'Usuarios', datos: 'Datos', selloverde: 'Sello Verde', recordatorios: 'Recordatorios' };
 export const ROLE_LABELS = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
 
 export const POSITION_LABELS = {
@@ -54,7 +54,7 @@ export const POSITION_LABELS = {
  * "Admin global" para no confundirlo con el admin de `datos`.
  */
 export function permissionChips(access = []) {
-  const order = { iam: 0, datos: 1, selloverde: 2 };
+  const order = { iam: 0, datos: 1, selloverde: 2, recordatorios: 3 };
   return [...access]
     .sort((a, b) => (order[a.platform_id] ?? 9) - (order[b.platform_id] ?? 9))
     .map((a) => ({

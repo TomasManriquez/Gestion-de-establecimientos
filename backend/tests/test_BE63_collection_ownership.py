@@ -32,6 +32,10 @@ OWNER = {
     "metrics": {"metrics"},
     "analytics": set(),
     "mail": set(),
+    # ADR-022: el módulo es dueño de todas sus colecciones, con prefijo `reminder`.
+    "reminders": {"reminders", "reminder_deliveries", "reminder_notice_log", "reminder_holidays",
+                  "reminder_instruments", "reminder_teams", "reminder_indicators", "reminder_directory",
+                  "reminder_groups", "reminder_templates"},
 }
 INFRASTRUCTURE = {"database"}
 

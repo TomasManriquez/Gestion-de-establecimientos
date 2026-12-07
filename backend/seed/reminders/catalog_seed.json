@@ -1,0 +1,1926 @@
+{
+ "instruments": [
+  {
+   "legacy_id": 1,
+   "name": "Convenio de Desempeño Colectivo",
+   "abbr": "CDC"
+  },
+  {
+   "legacy_id": 2,
+   "name": "Convenio de desempeño de 2do nivel jerarquico",
+   "abbr": "CD 2do nivel jerarquico"
+  },
+  {
+   "legacy_id": 3,
+   "name": "Plan Anual 2026",
+   "abbr": "Plan Anual 2026"
+  },
+  {
+   "legacy_id": 4,
+   "name": "PEL",
+   "abbr": "PEL"
+  },
+  {
+   "legacy_id": 5,
+   "name": "Formulario H",
+   "abbr": "Formulario H"
+  },
+  {
+   "legacy_id": 6,
+   "name": "PMG 2026",
+   "abbr": "PMG 2026"
+  },
+  {
+   "legacy_id": 7,
+   "name": "Convenio de Gestión Educacional 2026 - 2031",
+   "abbr": "CGl 2026 - 2031"
+  }
+ ],
+ "teams": [
+  {
+   "slug": "comite-de-cs-eu-y-td",
+   "name": "Comité de CS, EU y TD"
+  },
+  {
+   "slug": "comite-estado-verde",
+   "name": "Comité Estado Verde"
+  },
+  {
+   "slug": "contraparte-pmg",
+   "name": "Contraparte PMG"
+  },
+  {
+   "slug": "coordinador-de-pmg-riesgos-psicosociales",
+   "name": "Coordinador de PMG Riesgos Psicosociales"
+  },
+  {
+   "slug": "daf",
+   "name": "DAF"
+  },
+  {
+   "slug": "direccion",
+   "name": "Dirección"
+  },
+  {
+   "slug": "gestion-de-personas",
+   "name": "Gestión de personas"
+  },
+  {
+   "slug": "mesa-de-genero",
+   "name": "Mesa de Género"
+  },
+  {
+   "slug": "pycg",
+   "name": "PyCG"
+  },
+  {
+   "slug": "uatp",
+   "name": "UATP"
+  }
+ ],
+ "indicators": [
+  {
+   "legacy_id": 1,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de Licencias Médicas con Gestión de Recuperación",
+   "verification_means": [
+    {
+     "legacy_id": 1,
+     "text": "Informe trimestral de licencias médicas tramitadas"
+    },
+    {
+     "legacy_id": 2,
+     "text": "Informe final de licencias médicas tramitadas"
+    }
+   ]
+  },
+  {
+   "legacy_id": 2,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de funcionarios que ingresan al servicio y que reciben Inducción de manera oportuna",
+   "verification_means": [
+    {
+     "legacy_id": 3,
+     "text": "Listado de funcionarios que ingresan al servicio"
+    },
+    {
+     "legacy_id": 4,
+     "text": "Informe de inducciones realizadas"
+    },
+    {
+     "legacy_id": 5,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 6,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 3,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de meses que se Paga Correctamente las Remuneraciones de al menos 90% de los funcionarios del Programa 02",
+   "verification_means": [
+    {
+     "legacy_id": 7,
+     "text": "Informe mensual de pago de remuneraciones a funcionarios del programa 02"
+    },
+    {
+     "legacy_id": 8,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 9,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 4,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de establecimientos educacionales que cuentan con Plan Integral de Seguridad Escolar actualizado (PISE)",
+   "verification_means": [
+    {
+     "legacy_id": 10,
+     "text": "Reporte de Establecimientos Educacionales con Plan Integral de Seguridad Escolar (PISE)"
+    },
+    {
+     "legacy_id": 11,
+     "text": "Nómina de EE en funcionamiento"
+    },
+    {
+     "legacy_id": 12,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 13,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 5,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan Comunicacional para promover la Convivencia Escolar Positiva en los establecimientos educacionales (E.E)",
+   "verification_means": [
+    {
+     "legacy_id": 14,
+     "text": "Plan Comunicacional para promover la Convivencia Escolar Positiva en los establecimientos educacionales (EE)"
+    },
+    {
+     "legacy_id": 15,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 16,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 6,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "Porcentaje de Solicitudes de Requerimientos Parlamentarios respondidas que cumplen con el nivel de servicio acordado.",
+   "verification_means": [
+    {
+     "legacy_id": 17,
+     "text": "Solicitudes de requerimientos parlamentarios"
+    },
+    {
+     "legacy_id": 18,
+     "text": "Registro de los tiempos del nivel de servicio acordado"
+    },
+    {
+     "legacy_id": 19,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 20,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 7,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "Porcentaje de Solicitudes de Acceso a la Información Pública respondidas oportunamente",
+   "verification_means": [
+    {
+     "legacy_id": 21,
+     "text": "Informe de Avance"
+    },
+    {
+     "legacy_id": 22,
+     "text": "Informe de Cumplimiento"
+    },
+    {
+     "legacy_id": 23,
+     "text": "Base de datos con los registros consolidados de los tiempos de respuestas"
+    }
+   ]
+  },
+  {
+   "legacy_id": 8,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Participación y Vinculación Territorial",
+   "verification_means": [
+    {
+     "legacy_id": 24,
+     "text": "Plan de Participación y Vinculación Territorial"
+    },
+    {
+     "legacy_id": 25,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 26,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 9,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de indicadores monitoreados del CDC y PMG",
+   "verification_means": [
+    {
+     "legacy_id": 27,
+     "text": "Actos administrativos que aprueban los instrumentos de CDC y PMG y sus modificaciones si corresponde"
+    },
+    {
+     "legacy_id": 28,
+     "text": "Informe de monitoreo de los indicadores de CDC y PMG"
+    },
+    {
+     "legacy_id": 29,
+     "text": "Calendarización del monitoreo de los indicadores de CDC y PMG"
+    }
+   ]
+  },
+  {
+   "legacy_id": 10,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Levantamiento y Elaboración de Manuales de Procedimientos",
+   "verification_means": [
+    {
+     "legacy_id": 30,
+     "text": "Plan de levantamiento y elaboración de manuales de procedimientos"
+    },
+    {
+     "legacy_id": 31,
+     "text": "Informe de avance del Plan"
+    },
+    {
+     "legacy_id": 32,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 11,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Mantención de la infraestructura de los Establecimientos Educacionales (E.E)",
+   "verification_means": [
+    {
+     "legacy_id": 33,
+     "text": "Plan de mantención de la infraestructura de los Establecimientos Educacionales (EE)"
+    },
+    {
+     "legacy_id": 34,
+     "text": "Informe de avance del Plan"
+    },
+    {
+     "legacy_id": 35,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 12,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de establecimientos educacionales con Proyectos de Infraestructura en ejecución y/o terminados",
+   "verification_means": [
+    {
+     "legacy_id": 36,
+     "text": "Listado de establecimientos con proyectos de infraestructura planificados"
+    },
+    {
+     "legacy_id": 37,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 38,
+     "text": "Listado de proyectos de infraestructura en ejecución y/o terminados en el territorio"
+    },
+    {
+     "legacy_id": 39,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 13,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de cumplimiento de Elegibilidades Técnicas de Proyectos de Conservación de establecimientos educativos del territorio",
+   "verification_means": [
+    {
+     "legacy_id": 40,
+     "text": "Listado de establecimientos con proyectos de conservación para elegibilidad"
+    },
+    {
+     "legacy_id": 41,
+     "text": "Fichas de proyectos de conservación elegibles técnicamente"
+    },
+    {
+     "legacy_id": 42,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 43,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 14,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Apoyo y Acompañamiento a los Establecimientos Educacionales (E.E) y Jardines Infantiles( J.I)",
+   "verification_means": [
+    {
+     "legacy_id": 44,
+     "text": "Plan de Apoyo y Acompañamiento a los Establecimientos Educacionales (EE) y Jardines Infantiles( JI)"
+    },
+    {
+     "legacy_id": 45,
+     "text": "Informe de avance del Plan"
+    },
+    {
+     "legacy_id": 46,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 15,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Fortalecimiento a la Educación Parvularia",
+   "verification_means": [
+    {
+     "legacy_id": 47,
+     "text": "Plan de Fortalecimiento a la Educación Parvularia"
+    },
+    {
+     "legacy_id": 48,
+     "text": "Informe de avance del Plan"
+    },
+    {
+     "legacy_id": 49,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 16,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Mejora de la Convivencia Escolar en el territorio",
+   "verification_means": [
+    {
+     "legacy_id": 50,
+     "text": "Plan de mejora de la convivencia escolar en el territorio"
+    },
+    {
+     "legacy_id": 51,
+     "text": "Informe de avance del Plan"
+    },
+    {
+     "legacy_id": 52,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 17,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Fortalecimiento de la Asistencia Educativa",
+   "verification_means": [
+    {
+     "legacy_id": 53,
+     "text": "Plan de fortalecimiento de asistencia educativa"
+    },
+    {
+     "legacy_id": 54,
+     "text": "Informe de avance del Plan"
+    },
+    {
+     "legacy_id": 55,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 18,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Capacitación para el P02 del SLEP",
+   "verification_means": [
+    {
+     "legacy_id": 56,
+     "text": "Plan de Capacitación"
+    },
+    {
+     "legacy_id": 57,
+     "text": "Informe de avance del Plan"
+    },
+    {
+     "legacy_id": 58,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 19,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de Reportes de Conciliaciones Bancarias enviados oportunamente",
+   "verification_means": [
+    {
+     "legacy_id": 59,
+     "text": "Informe de conciliación bancaria enviado a la DEP"
+    },
+    {
+     "legacy_id": 60,
+     "text": "Correo de envío a la DEP de Informe de conciliación bancaria"
+    },
+    {
+     "legacy_id": 61,
+     "text": "Informe de avance 4Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 20,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de Cierres Presupuestarios mensuales oportunos en SIGFE",
+   "verification_means": [
+    {
+     "legacy_id": 62,
+     "text": "Copia o captura de pantalla del cierre en SIGFE"
+    },
+    {
+     "legacy_id": 63,
+     "text": "Oficio de justificación de prórroga de plazo a Contraloría General de la República (cuando corresponda)"
+    },
+    {
+     "legacy_id": 64,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 65,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 21,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de ejecución de la Subvención Escolar Preferencia (SEP)",
+   "verification_means": [
+    {
+     "legacy_id": 66,
+     "text": "Plan de ejecución de la Subvención Escolar Preferencia (SEP)"
+    },
+    {
+     "legacy_id": 67,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 68,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 22,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Mejoramiento Tecnológico de los establecimientos educacionales (E.E)",
+   "verification_means": [
+    {
+     "legacy_id": 69,
+     "text": "Plan de Mejoramiento Tecnológico de los establecimientos educacionales (EE)"
+    },
+    {
+     "legacy_id": 70,
+     "text": "Informe de avance"
+    },
+    {
+     "legacy_id": 71,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 23,
+   "instrument_legacy_id": 1,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de ejecución del monto del Plan de Compras Públicas",
+   "verification_means": [
+    {
+     "legacy_id": 72,
+     "text": "Ley de presupuesto y todas las modificaciones del año t-1"
+    },
+    {
+     "legacy_id": 73,
+     "text": "Reportes de SIGFE 2 que evidencien ejecución presupuestaria del año fiscal t-1 cerrado"
+    }
+   ]
+  },
+  {
+   "legacy_id": 24,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de ejecución de proyectos de Intervención en Establecimientos Educacionales.",
+   "verification_means": [
+    {
+     "legacy_id": 74,
+     "text": "Listado de proyectos programados en el año t"
+    }
+   ]
+  },
+  {
+   "legacy_id": 25,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de ejecución de la Subvención de Mantenimiento del P02 en el año t",
+   "verification_means": [
+    {
+     "legacy_id": 75,
+     "text": "Informe de ejecución subvención de mantenimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 26,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Resultado de la Evaluación de Desempeño realizada por el/la Director/a Ejecutivo/a del Servicio en el año t.",
+   "verification_means": [
+    {
+     "legacy_id": 76,
+     "text": "Informe de Evaluación de Desempeño del ADP según instrumento de evaluación SLEP Llanquihue"
+    }
+   ]
+  },
+  {
+   "legacy_id": 27,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Tratamiento de Riesgos",
+   "verification_means": [
+    {
+     "legacy_id": 77,
+     "text": "Plan de Tratamiento de riesgos"
+    },
+    {
+     "legacy_id": 78,
+     "text": "Informe de cumplimiento del Plan"
+    }
+   ]
+  },
+  {
+   "legacy_id": 28,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de indicadores monitoreados de los instrumentos de gestión del Servicio Local de Educación Pública Llanquihue",
+   "verification_means": [
+    {
+     "legacy_id": 79,
+     "text": "Informe de monitoreo Trimestral de los instrumentos de gestión monitoreados"
+    }
+   ]
+  },
+  {
+   "legacy_id": 29,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de Ejecución presupuestaria vigente del Servicio",
+   "verification_means": [
+    {
+     "legacy_id": 80,
+     "text": "Ley de presupuesto y todas las modificaciones del año t-1"
+    }
+   ]
+  },
+  {
+   "legacy_id": 30,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan Global de Apoyo y Acompañamiento Técnico Pedagógico",
+   "verification_means": [
+    {
+     "legacy_id": 81,
+     "text": "Memo de launidad Técnico Pedagógica a Directora Ejecutiva con programación de actividades para el año gestión"
+    },
+    {
+     "legacy_id": 82,
+     "text": "Informe de resultados de las actividades realizadas vs, las planificadas con los respectivos medios de verificación enviado a Director (a( Ejecutivo(a)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 31,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Vinculación con actores relevantes del territorio externas al SLEP.",
+   "verification_means": [
+    {
+     "legacy_id": 83,
+     "text": "Memo de la Unidad Técnico Pedagógica a Directora Ejecutiva con planificación de actividades para el año t"
+    },
+    {
+     "legacy_id": 84,
+     "text": "Informe de cumplimiento del plan de vinculación con actores relevantes del territorio externas del SLEP con los respectivos medios de verificación en el año t"
+    }
+   ]
+  },
+  {
+   "legacy_id": 32,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento de las metas del PAL anualmente.",
+   "verification_means": [
+    {
+     "legacy_id": 85,
+     "text": "Resolución exenta que aprueba el Plan Anual para el año t, 2 informe de cumplimiento de las metas del PAL"
+    }
+   ]
+  },
+  {
+   "legacy_id": 33,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de Planes Locales de Formación para el desarrollo Profesional revisados y aprobados por Equipos de Desarrollo Profesional del SLEP",
+   "verification_means": [
+    {
+     "legacy_id": 86,
+     "text": "Informe de cumplimiento que contenga los siguientes insumos: 1 Listado de establecimientos del Servicio para el cálculo del denominador del indicador 2 Listado de establecimientos que tiene su Plan Local aprobado por el Equipo  de Desarrollo Profesional del Servicio Local de Educaión Pública de Llanquihue 3 Cuadro final con los valores del numerador y denominador, y fórmula de cálculo del cumplimiento del indicador"
+    }
+   ]
+  },
+  {
+   "legacy_id": 34,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Capacitación y/o Desarrollo Profesional para docentes, profesionales y asistentes de la educación de los Establecimientos Educacionales del Servicio Local.",
+   "verification_means": [
+    {
+     "legacy_id": 87,
+     "text": "Plan de Capacitación y/o Desarrollo Profesional para docentes, profesionales y asistentes de la educación formalizado y enviado a la Directora Ejecutiva del Servicio"
+    }
+   ]
+  },
+  {
+   "legacy_id": 35,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de convivencia escolar y desarrollo integral en el año t.",
+   "verification_means": [
+    {
+     "legacy_id": 88,
+     "text": "Plan de convivencia escolar y desarrollo integral formalizado y enviado a la Directora Ejecutiva del Servicio"
+    },
+    {
+     "legacy_id": 89,
+     "text": "Informe consolidado del cumplimiento de las actividades de capacitación para el año con los respectivos medios de verificación"
+    }
+   ]
+  },
+  {
+   "legacy_id": 36,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Diseño y Ejecución de Plan Anual de Monitoreo de los aprendizajes",
+   "verification_means": [
+    {
+     "legacy_id": 90,
+     "text": "Memo de la Unidad Técnico Pedagógica a Directora Ejecutiva con planificación de actividades para el año t"
+    },
+    {
+     "legacy_id": 91,
+     "text": "Informe Semestral de Ejecución de Plan de Monitoreo de los aprendizajes, enviado a Directora Ejecutiva vía memo"
+    }
+   ]
+  },
+  {
+   "legacy_id": 37,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Resultado de la Evaluación de Desempeño realizada por el/la Director(a) Ejecutivo(a) del Servicio en el año t.",
+   "verification_means": [
+    {
+     "legacy_id": 92,
+     "text": "Informe de Evaluación de Desempeño del ADP según instrumento de evaluación SLEP Llanquihue"
+    }
+   ]
+  },
+  {
+   "legacy_id": 38,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de procedimientos y/o instructivos claves formalizados.",
+   "verification_means": [
+    {
+     "legacy_id": 93,
+     "text": "Memorándum interno de parte del Subdirector a la Directora Ejecutiva en el que indique nombre del procedimiento y/o instructivo y el área de la gestión de personas a la que pertenece el instructivo a formalizar"
+    }
+   ]
+  },
+  {
+   "legacy_id": 39,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Estrategia territorial enfocada en garantizar la continuidad de las trayectorias educativas de los estudiantes, a través de procesos participativos en los que se involucrarán activamente los actores clave de las comunidades educativas.",
+   "verification_means": [
+    {
+     "legacy_id": 94,
+     "text": "Memo de la Unidad Técnico Pedagógica a Directora Ejecutiva con planificación de hitos para el año t"
+    },
+    {
+     "legacy_id": 95,
+     "text": "Informe semestral de ejecución de Estrategia territorial enfocada en garantizar la continuidad de las trayectorias educativas de los estudiantes, enviado a Directora Ejecutiva vía memo"
+    }
+   ]
+  },
+  {
+   "legacy_id": 40,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Resultado de la Evaluación de Desempeño Realizada por el Director (a) Ejecutivo(a) en el año t.",
+   "verification_means": [
+    {
+     "legacy_id": 96,
+     "text": "Informe de Evaluación de Desempeño del ADP según instrumento de evaluación realizado por el SLEP Llanquihue, por parte de la Directora Ejecutiva del Servicio"
+    }
+   ]
+  },
+  {
+   "legacy_id": 41,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de meses que se paga correctamente las remuneraciones de al menos 95% de los funcionarios del Programa 02 en el año t.",
+   "verification_means": [
+    {
+     "legacy_id": 97,
+     "text": "Informe mensual de pago de remuneraciones a funcionarios del programa 02 formalizado por la subdirectora y encargada de remuneraciones"
+    }
+   ]
+  },
+  {
+   "legacy_id": 42,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de licencias médicas con gestión de recuperación en el año t",
+   "verification_means": [
+    {
+     "legacy_id": 98,
+     "text": "Informe final de licencias médicas tramitadas"
+    }
+   ]
+  },
+  {
+   "legacy_id": 43,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de, elaboración y entrega oportuna de \"Procesos mensuales de cálculo de remuneraciones\" a DAF, para ejecución de procesos de pago de remuneraciones del Programa 02",
+   "verification_means": [
+    {
+     "legacy_id": 99,
+     "text": "Calendarización de fechas de pago propuesta - Archivo denominado \"centralización\" - Maestro de remuneraciones detallado - TXT de transferencia de los montos liquidos - Cualquier otro archivo que sustente la explicación del proceso de remuneraciones - Correo y/o Memo mensual con el envio del proceso"
+    }
+   ]
+  },
+  {
+   "legacy_id": 44,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de cumplimiento del plan de capacitación",
+   "verification_means": [
+    {
+     "legacy_id": 100,
+     "text": "Plan de capacitación diseñado al 30 de abril del año 1 - Informe consolidado del cumplimiento de las actividades de capacitación para el año t y sus medios de verificación"
+    }
+   ]
+  },
+  {
+   "legacy_id": 45,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Cierres presupuestarios mensuales oportunos en SIGFE 2 del Servicio Local de Educación Pública en el año t",
+   "verification_means": [
+    {
+     "legacy_id": 101,
+     "text": "Copia o captura de pantalla del certificado de cierre en SIGFE 2"
+    },
+    {
+     "legacy_id": 102,
+     "text": "Oficio de justificación de prórroga de plazo a ContraloríaGeneral de la República (cuando corresponda)"
+    },
+    {
+     "legacy_id": 103,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 46,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Informe trimestral de la situación financiera del SLEP",
+   "verification_means": [
+    {
+     "legacy_id": 104,
+     "text": "Memos de envío al (la) Director(a) Ejecutivo(a) del informe trimestral"
+    },
+    {
+     "legacy_id": 105,
+     "text": "Informes trimestrales reportados"
+    }
+   ]
+  },
+  {
+   "legacy_id": 47,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de ejecución del monto del Plan de Compras Públicas",
+   "verification_means": [
+    {
+     "legacy_id": 106,
+     "text": "Plan de compras vigente"
+    },
+    {
+     "legacy_id": 107,
+     "text": "Informe ejecución presupuestaria del plan de compras"
+    },
+    {
+     "legacy_id": 108,
+     "text": "Reporte de Plataforma Chilecompra"
+    }
+   ]
+  },
+  {
+   "legacy_id": 48,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de cumplimiento del plan de registro de activos fijos de los establecimientos educacionales.",
+   "verification_means": [
+    {
+     "legacy_id": 109,
+     "text": "Plan de registro de los activos fijos de los EE"
+    },
+    {
+     "legacy_id": 110,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 49,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Porcentaje de procedimientos administrativos digitalizados",
+   "verification_means": [
+    {
+     "legacy_id": 111,
+     "text": "Catastro de Procedimientos administrativos digitalizables"
+    },
+    {
+     "legacy_id": 112,
+     "text": "Informe de cumplimiento del indicador"
+    }
+   ]
+  },
+  {
+   "legacy_id": 50,
+   "instrument_legacy_id": 2,
+   "team_slugs": [
+    "daf"
+   ],
+   "name": "Resultado de la Evaluación de Desempeño realizada por el/la Director/a Ejecutivo/a del Servicio en el año t.",
+   "verification_means": [
+    {
+     "legacy_id": 113,
+     "text": "Informe de Evaluación de Desempeño del ADP según instrumento de evaluación SLEP Llanquihue"
+    }
+   ]
+  },
+  {
+   "legacy_id": 51,
+   "instrument_legacy_id": 3,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "Porcentaje de cumplimiento del Plan de Trabajo con el Consejo Local",
+   "verification_means": [
+    {
+     "legacy_id": 114,
+     "text": "Informe General de cumplimiento de la iniciativa"
+    }
+   ]
+  },
+  {
+   "legacy_id": 52,
+   "instrument_legacy_id": 3,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de fichas técnicas aplicadas a establecimientos priorizados",
+   "verification_means": [
+    {
+     "legacy_id": 115,
+     "text": "Informe general"
+    }
+   ]
+  },
+  {
+   "legacy_id": 53,
+   "instrument_legacy_id": 3,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de establecimientos que actualizan PEI bajo lineamientos entregados por SLEP",
+   "verification_means": [
+    {
+     "legacy_id": 116,
+     "text": "Informe general de cumplimiento de la inicitativa"
+    },
+    {
+     "legacy_id": 117,
+     "text": "Listado de EE que actualizaran PEI"
+    }
+   ]
+  },
+  {
+   "legacy_id": 54,
+   "instrument_legacy_id": 3,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de establecimientos con Plan Local de Formación (PLF) aprobado según los lineamientos del SLEP.",
+   "verification_means": [
+    {
+     "legacy_id": 118,
+     "text": "Informe General de cumplimiento de la iniciativa"
+    }
+   ]
+  },
+  {
+   "legacy_id": 55,
+   "instrument_legacy_id": 3,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de establecimientos que participan en instancias de trabajo en relación a la implementación de la estrategia de aseguramiento de trayectorias educativas",
+   "verification_means": [
+    {
+     "legacy_id": 119,
+     "text": "Informe General de cumplimiento de la iniciativa"
+    }
+   ]
+  },
+  {
+   "legacy_id": 56,
+   "instrument_legacy_id": 3,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de Liceos TP que participan de jornadas de implementación de la estrategia de fortalecimiento de la Educación TP.",
+   "verification_means": [
+    {
+     "legacy_id": 120,
+     "text": "Informe General de cumplimiento de la iniciativa"
+    }
+   ]
+  },
+  {
+   "legacy_id": 57,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de establecimientos educacionales que monitorean las trayectorias educativas.",
+   "verification_means": [
+    {
+     "legacy_id": 121,
+     "text": "Informes autoreportados por Establecimientos Educacionales"
+    }
+   ]
+  },
+  {
+   "legacy_id": 58,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de la inasistencia crónica de los estudiantes en todos los niveles.",
+   "verification_means": [
+    {
+     "legacy_id": 122,
+     "text": "Declaración de asistencia escolar (SIGE)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 59,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de estudiantes de la Educación Pública que desertan del sistema educacional.",
+   "verification_means": [
+    {
+     "legacy_id": 123,
+     "text": "Informe declarado de SIGE Base de datos oficial Educación Parvularia"
+    }
+   ]
+  },
+  {
+   "legacy_id": 60,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de cobertura del primer nivel de transición de educación parvularia.",
+   "verification_means": [
+    {
+     "legacy_id": null,
+     "text": "Base de datos oficial Educación Parvularia."
+    }
+   ]
+  },
+  {
+   "legacy_id": 61,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de matrícula de territorio que asiste a EE públicos.",
+   "verification_means": [
+    {
+     "legacy_id": 124,
+     "text": "Bases resumen oficial matrícula por Establecimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 62,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de estudiantes que leen comprensiva mente a inicio de 2do básico.",
+   "verification_means": [
+    {
+     "legacy_id": 125,
+     "text": "Prueba Evaluación Evaluación Progresiva Agencia de Calidad u otro similar"
+    }
+   ]
+  },
+  {
+   "legacy_id": 63,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de estudiantes que reprueban por motivos académicos.",
+   "verification_means": [
+    {
+     "legacy_id": 126,
+     "text": "Rendimiento Escolar del Sistema de Información General de Estudiantes (SIGE)"
+    },
+    {
+     "legacy_id": 127,
+     "text": "Sistema de Información General de Estudiantes (SIGE)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 64,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de estudiantes que están en nivel de aprendizaje insuficiente.",
+   "verification_means": [
+    {
+     "legacy_id": 128,
+     "text": "Bases SIMCE"
+    }
+   ]
+  },
+  {
+   "legacy_id": 65,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de egresados de Educación Media Técnico Profesional que se titulan.",
+   "verification_means": [
+    {
+     "legacy_id": 129,
+     "text": "Informe derivado de los EE con educación TP que contenga listado de alumnos egresados y titulados"
+    }
+   ]
+  },
+  {
+   "legacy_id": 66,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje promedio de los indicadores de desarrollo personal y social de los estudiantes.",
+   "verification_means": [
+    {
+     "legacy_id": 130,
+     "text": "Indicadores de Desarrollo Personal y Social (Base SIMCE)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 67,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de EE que incorporan acciones de convivencia escolar, formación ciudadana e inclusión en sus PME.",
+   "verification_means": [
+    {
+     "legacy_id": 131,
+     "text": "PME de los EE"
+    }
+   ]
+  },
+  {
+   "legacy_id": 68,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de EE que evalúan bianualmente el indicador asociado al fortalecimiento de las capacidades humanas y técnicas de los actores claves del sistema.",
+   "verification_means": [
+    {
+     "legacy_id": 132,
+     "text": "Informes auto reportados por cada EE, con instrumento generado de forma autónoma considerando un tipo de medición no estandarizada"
+    }
+   ]
+  },
+  {
+   "legacy_id": 69,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de observaciones de aula y retroalimentación trimestral del equipo directivo a docentes.",
+   "verification_means": [
+    {
+     "legacy_id": 133,
+     "text": "Informes auto reportados por Establecimientos Educacionales"
+    }
+   ]
+  },
+  {
+   "legacy_id": 70,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de docentes evaluados que se encuentran en el nivel destacado de la Evaluación Docente.",
+   "verification_means": [
+    {
+     "legacy_id": 134,
+     "text": "Evaluación Docente, CPEIP Sistema Nacional de Desarrollo Profesional Docente"
+    }
+   ]
+  },
+  {
+   "legacy_id": 71,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "Porcentaje de docentes que, cumpliendo con los bienios necesarios, se encuentran en los Tramos Avanzado, Experto I y Experto II.",
+   "verification_means": [
+    {
+     "legacy_id": null,
+     "text": "Sistema Nacional de Desarrollo Profesional Docente"
+    }
+   ]
+  },
+  {
+   "legacy_id": 72,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg",
+    "daf"
+   ],
+   "name": "Porcentaje de aumento de recursos provenientes de fondos públicos externos.",
+   "verification_means": [
+    {
+     "legacy_id": 135,
+     "text": "Identificaciones presupuestarias"
+    }
+   ]
+  },
+  {
+   "legacy_id": 73,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg",
+    "daf"
+   ],
+   "name": "Porcentaje de aumento de los recursos gestionados de forma autónoma.",
+   "verification_means": [
+    {
+     "legacy_id": 136,
+     "text": "Convenios suscritos con organismos privados"
+    }
+   ]
+  },
+  {
+   "legacy_id": 74,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg",
+    "daf"
+   ],
+   "name": "Cumplimiento Índice Gestión Presupuestaria",
+   "verification_means": [
+    {
+     "legacy_id": 137,
+     "text": "Sistema de Información para la Gestión Financiera del Estado (SIGFE)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 75,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de establecimientos educacionales que cuentan con condiciones higiénicas adecuadas.",
+   "verification_means": [
+    {
+     "legacy_id": 138,
+     "text": "Sistema de Seguimiento de Proyectos (Inframineduc en línea)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 76,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de establecimientos educacionales que cuentan con aulas adaptadas para los aprendizajes del siglo XXI en los niveles de prekínder y kínder.",
+   "verification_means": [
+    {
+     "legacy_id": 139,
+     "text": "Sistema de Seguimiento de Proyectos (Inframineduc en línea)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 77,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de la asistencia media escolar.",
+   "verification_means": [
+    {
+     "legacy_id": 140,
+     "text": "Declaración de la asistencia escolar (SIGE)"
+    }
+   ]
+  },
+  {
+   "legacy_id": 78,
+   "instrument_legacy_id": 4,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "Plan Coordinación Interna SLEP Llanquihue.",
+   "verification_means": [
+    {
+     "legacy_id": 141,
+     "text": "Plan de Coordinación definido el primer año e informe de cumplimiento al término de los 6 años"
+    }
+   ]
+  },
+  {
+   "legacy_id": 79,
+   "instrument_legacy_id": 5,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de estudiantes que leen comprensivamente a inicio de 2do básico.",
+   "verification_means": [
+    {
+     "legacy_id": 142,
+     "text": "Informe de Cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 80,
+   "instrument_legacy_id": 5,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de docentes evaluados que progresan en su carrera docente.",
+   "verification_means": [
+    {
+     "legacy_id": 143,
+     "text": "Informe de Cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 81,
+   "instrument_legacy_id": 5,
+   "team_slugs": [
+    "uatp"
+   ],
+   "name": "Porcentaje de la asistencia media escolar.",
+   "verification_means": [
+    {
+     "legacy_id": 144,
+     "text": "Informe de Cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 82,
+   "instrument_legacy_id": 5,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de establecimientos que participan en dos sesiones de la red de convivencia y trayectoria educativa",
+   "verification_means": [
+    {
+     "legacy_id": 145,
+     "text": "Informe de Cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 83,
+   "instrument_legacy_id": 5,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "Porcentaje de establecimientos educacionales con proyectos de infraestructura en ejecución y/o terminados",
+   "verification_means": [
+    {
+     "legacy_id": 146,
+     "text": "Informe de Cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 84,
+   "instrument_legacy_id": 6,
+   "team_slugs": [
+    "mesa-de-genero"
+   ],
+   "name": "Medidas de equidad de género",
+   "verification_means": []
+  },
+  {
+   "legacy_id": 85,
+   "instrument_legacy_id": 6,
+   "team_slugs": [
+    "coordinador-de-pmg-riesgos-psicosociales"
+   ],
+   "name": "Riesgos psicosociales y ausentismo laboral",
+   "verification_means": []
+  },
+  {
+   "legacy_id": 86,
+   "instrument_legacy_id": 6,
+   "team_slugs": [
+    "comite-estado-verde"
+   ],
+   "name": "ESTADO VERDE",
+   "verification_means": []
+  },
+  {
+   "legacy_id": 87,
+   "instrument_legacy_id": 6,
+   "team_slugs": [
+    "contraparte-pmg"
+   ],
+   "name": "CONCENTRACIÓN DEL GASTO SUBTÍTULOS 22 Y 29",
+   "verification_means": []
+  },
+  {
+   "legacy_id": 88,
+   "instrument_legacy_id": 6,
+   "team_slugs": [
+    "comite-de-cs-eu-y-td"
+   ],
+   "name": "CALIDAD DE SERVICIO Y EXPERIENCIA USUARIA",
+   "verification_means": []
+  },
+  {
+   "legacy_id": 89,
+   "instrument_legacy_id": 6,
+   "team_slugs": [
+    "comite-de-cs-eu-y-td"
+   ],
+   "name": "TRANSFORMACION DIGITAL",
+   "verification_means": []
+  },
+  {
+   "legacy_id": 90,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "1.1 Índice de eficiencia interna y niveles de aprendizajes",
+   "verification_means": [
+    {
+     "legacy_id": 147,
+     "text": "Documentos descritos como medios de verificación en cada subíndice"
+    },
+    {
+     "legacy_id": 148,
+     "text": "Informe de cumplimiento consolidado con el resultado del índice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 91,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "1.1.1 Porcentaje de variación de participación de la matrícula del territorio que asiste a establecimientos públicos.",
+   "verification_means": [
+    {
+     "legacy_id": 149,
+     "text": "Base de datos de matrícula oficial del Centro de Estudios MINEDUC en el año t"
+    },
+    {
+     "legacy_id": 150,
+     "text": "Base de datos de matrícula oficial del Centro de Estudios MINEDUC en el año t0"
+    },
+    {
+     "legacy_id": 151,
+     "text": "Documento con cálculo del subíndice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 92,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "1.1.2 Porcentaje de variación de la asistencia en la educación pública del territorio.",
+   "verification_means": [
+    {
+     "legacy_id": 152,
+     "text": "Base de datos de oficial de Rendimiento académico por estudiante del SLEP en el año t"
+    },
+    {
+     "legacy_id": 153,
+     "text": "Base de datos de oficial de Rendimiento académico por estudiante del SLEP en el año t0"
+    },
+    {
+     "legacy_id": 154,
+     "text": "Documento con cálculo del subíndice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 93,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "1.1.3 Tasa de la incidencia de desvinculación global del SLEP.",
+   "verification_means": [
+    {
+     "legacy_id": 155,
+     "text": "Base de Datos de la tasa de incidencia de la desvinculación global en el año t, a partir de lo elaborado por el Centro de Estudios MINEDUC"
+    },
+    {
+     "legacy_id": 156,
+     "text": "Base de Datos de la tasa de incidencia de la desvinculación global en el año t0, a partir de lo elaborado por el Centro de Estudios MINEDUC"
+    },
+    {
+     "legacy_id": 157,
+     "text": "Documento con cálculo del subíndice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 94,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "1.1.4 Porcentaje de variación de estudiantes en nivel de aprendizaje adecuado en la educación pública del territorio.",
+   "verification_means": [
+    {
+     "legacy_id": 158,
+     "text": "Base de datos de información estadística SIMCE del Portal de Estudios de la Agencia de laCalidad de la Educación, publicada en el año t0, que corresponde a los resultados de laevaluación rendida en el año t0-1"
+    },
+    {
+     "legacy_id": 159,
+     "text": "Base de datos de información estadística SIMCE del Portal de Estudios de la Agencia de laCalidad de la Educación, publicada en el año t, que corresponde a los resultados de laevaluación rendida en el año t-1"
+    },
+    {
+     "legacy_id": 160,
+     "text": "Documento con el cálculo del subíndice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 95,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "1.1.5 Porcentaje de variación de estudiantes en nivel de aprendizaje insuficiente en la educación pública del territorio.",
+   "verification_means": [
+    {
+     "legacy_id": 161,
+     "text": "Base de datos de información estadística SIMCE del Portal de Estudios de la Agencia de la Calidad de la Educación, publicada en el año t0, que corresponde a los resultados de la evaluación rendida en el año t0-1"
+    },
+    {
+     "legacy_id": 162,
+     "text": "Base de datos de información estadística SIMCE del Portal de Estudios de la Agencia de la Calidad de la Educación, publicada en el año t, que corresponde a los resultados de la evaluación rendida en el año t-1"
+    },
+    {
+     "legacy_id": 163,
+     "text": "Documento con el cálculo del subíndice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 96,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "2.1 índice de Gestión de Instrumentos Educacionales a Nivel Territorial",
+   "verification_means": [
+    {
+     "legacy_id": 164,
+     "text": "Documentos descritos como medios de verificación en cada subíndice"
+    },
+    {
+     "legacy_id": 165,
+     "text": "Informe de cumplimiento consolidado con el resultado del índice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 97,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg",
+    "uatp"
+   ],
+   "name": "2.1.1 Porcentaje de cumplimiento de las metas anuales del Plan Anual (PA).",
+   "verification_means": [
+    {
+     "legacy_id": 166,
+     "text": "Resolución Exenta que aprueba el Plan Anual para el año t"
+    },
+    {
+     "legacy_id": 167,
+     "text": "Informe anual de cumplimiento de las metas del PA"
+    }
+   ]
+  },
+  {
+   "legacy_id": 98,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "2.1.2 Porcentaje de cumplimiento de las metas anuales del Plan Estratégico Local (PEL).",
+   "verification_means": [
+    {
+     "legacy_id": 168,
+     "text": "Resolución Exenta que aprueba el PEL"
+    },
+    {
+     "legacy_id": 169,
+     "text": "Informe anual de cumplimiento de las metas del PEL"
+    }
+   ]
+  },
+  {
+   "legacy_id": 99,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg",
+    "direccion"
+   ],
+   "name": "2.1.3 Cumplimiento del Plan de revisión estratégica del Plan Estratégico Local (PEL)",
+   "verification_means": [
+    {
+     "legacy_id": 170,
+     "text": "Resolución Exenta que sanciona Plan de revisión estratégica del Plan Estratégico Local (PEL)"
+    },
+    {
+     "legacy_id": 171,
+     "text": "Informe de cumplimiento"
+    },
+    {
+     "legacy_id": 172,
+     "text": "Actas de sesiones de revisión estratégica"
+    }
+   ]
+  },
+  {
+   "legacy_id": 100,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg",
+    "gestion-de-personas"
+   ],
+   "name": "3.1 índice de condiciones físicas y financieras.",
+   "verification_means": [
+    {
+     "legacy_id": 173,
+     "text": "Documentos descritos como medios de verificación en cada subíndice"
+    },
+    {
+     "legacy_id": 174,
+     "text": "Informe de cumplimiento consolidado con el resultado del índice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 101,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "3.1.1 Porcentaje de cumplimiento del Plan de Inversión en Infraestructura de los EE del territorio.",
+   "verification_means": [
+    {
+     "legacy_id": 175,
+     "text": "Resolución Exenta que sanciona el Plan de Inversión en Infraestructura de los EE del territorio para todo el periodo de gestión"
+    },
+    {
+     "legacy_id": 176,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 102,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "pycg"
+   ],
+   "name": "3.1.2 Porcentaje de ejecución presupuestaria en Iniciativas de Inversión (Subtítulo 31)",
+   "verification_means": [
+    {
+     "legacy_id": 177,
+     "text": "Reportes de SIGFE 2 que evidencie la ejecución presupuestaria y presupuesto vigente del Subtítulo 31 (Iniciativas de Inversión) del año fiscal t cerrado"
+    }
+   ]
+  },
+  {
+   "legacy_id": 103,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "gestion-de-personas"
+   ],
+   "name": "3.1.3 Porcentaje de cumplimiento de la dotación establecida en el Plan Anual de docentes y asistentes de la educación.",
+   "verification_means": [
+    {
+     "legacy_id": 178,
+     "text": "Plan Anual del SLEP para el año t"
+    },
+    {
+     "legacy_id": 179,
+     "text": "Informe consolidado con la cantidad de docentes y asistentes de la educación contratados por el SLEP según Matriz “D” del primer Semestre del año t sin observaciones por parte de DIPRES"
+    },
+    {
+     "legacy_id": 180,
+     "text": "Matriz “D” del primer Semestre del año t"
+    },
+    {
+     "legacy_id": 181,
+     "text": "Informe con el cálculo del subíndice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 104,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "4.1 índice del fortalecimiento del liderazgo",
+   "verification_means": [
+    {
+     "legacy_id": 182,
+     "text": "Documentos descritos como medios de verificación en cada subíndice"
+    },
+    {
+     "legacy_id": 183,
+     "text": "Informe de cumplimiento consolidado con el resultado del índice"
+    }
+   ]
+  },
+  {
+   "legacy_id": 105,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "4.1.1 Cumplimiento del plan de trabajo anual con los Consejos Escolares, Consejos de Educación Parvularia, Consejo Local y Comité Directivo Local.",
+   "verification_means": [
+    {
+     "legacy_id": 184,
+     "text": "Resolución Exenta que sanciona el Plan de trabajo"
+    },
+    {
+     "legacy_id": 185,
+     "text": "Informe de cumplimiento"
+    }
+   ]
+  },
+  {
+   "legacy_id": 106,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "direccion",
+    "uatp",
+    "gestion-de-personas"
+   ],
+   "name": "4.1.2 Cumplimiento del plan de fortalecimiento del liderazgo, para los directores y equipos directivos de establecimientos del territorio y equipos directivos del nivel central.",
+   "verification_means": [
+    {
+     "legacy_id": 186,
+     "text": "Resolución exenta que sanciona Plan de fortalecimiento del liderazgo en los EE, para losdirectores y equipos directivos de establecimientos del territorio con las acciones aimplementar durante el año t"
+    },
+    {
+     "legacy_id": 187,
+     "text": "Informe de cumplimiento con las acciones cumplidas con los directores y equiposdirectivos"
+    }
+   ]
+  },
+  {
+   "legacy_id": 107,
+   "instrument_legacy_id": 7,
+   "team_slugs": [
+    "direccion"
+   ],
+   "name": "5.1 Resultado de la evaluación de desempeño realizada por el Director/a de la Dirección de Educación Pública en el año t.",
+   "verification_means": [
+    {
+     "legacy_id": 188,
+     "text": "Informe de evaluación de desempeño de la Directora Ejecutiva"
+    }
+   ]
+  }
+ ],
+ "holidays": [
+  "2026-07-16",
+  "2026-08-15",
+  "2026-09-18",
+  "2026-09-19",
+  "2026-10-12",
+  "2026-10-31",
+  "2026-11-01",
+  "2026-12-08",
+  "2026-12-25"
+ ]
+}

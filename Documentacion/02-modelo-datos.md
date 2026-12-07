@@ -955,6 +955,47 @@ unidad responsable y no da permisos. Quién ve un recurso `restricted` lo decide
 `cover_*` es la carátula opcional (una imagen que ilustra la tarjeta cuando el enlace solo muestra un login): hasta 512 KB, tipo por sus primeros bytes (sin SVG), guardada en el mismo documento y **excluida por proyección de listas y lecturas** (`has_cover` la anuncia; los bytes salen solo por `GET …/cover`). Índices: `portal_topics(parent_id)` y `portal_resources(topic_id)`. Auditoría: `portal_topic.*` y
 `portal_resource.*` (`create|update|delete`).
 
+### 9.9.4 ✅ Colecciones de `reminders` (ADR-022, S2; `test_BE71_*` y `test_BE72_*`)
+
+Diez colecciones propias del módulo, con prefijo `reminder`. **No leen `users` ni `units`**: de la plataforma solo
+consumen la sesión y el acceso. Las fechas son cadenas ISO (ADR-005); las marcas de tiempo, `ISODate` sin zona.
+Los índices se crean en `DatabaseService.ensure_indexes`.
+
+```json
+// reminders: un indicador por recordatorio
+{"_id":"ObjectId","teams":["slug"],"indicator_id":"id","indicator_name":"copia del texto",
+ "mdvs":[{"id":"hex","text":"copia del texto"}],"to":["correo"],"cc":["correo"],
+ "first_on":"AAAA-MM-DD","second_on":"AAAA-MM-DD","due_on":"AAAA-MM-DD","drive_url":"https://drive.google.com/…",
+ "template_id":"id","note":"string ≤ 300","last_notice_on":"AAAA-MM-DD | null","first_sent":"bool (R44: un «enviar ahora» antes de first_on ya fue el primer aviso)","cancelled_at":"ISODate | null",
+ "created_by":"id","created_at":"ISODate","updated_at":"ISODate"}
+// reminder_deliveries: una por (recordatorio, MdV)
+{"_id":"ObjectId","reminder_id":"id","mdv_id":"hex","status":"pending|under_review|approved|rejected|cancelled",
+ "holds":"true | (ausente)","notified":"bool (rechazo avisado)","notify_token":"transitorio mientras se envía el aviso de rechazo","rejection_template_id":"plantilla elegida al rechazar | (ausente)","observation":"string","delivered_by":"correo | (ausente)","delivered_at":"ISODate | (ausente)",
+ "history":[{"from":"…","to":"…","by":"correo","at":"ISODate","note":"string","delivered_by":"correo (solo al marcar)"}],
+ "created_at":"ISODate","updated_at":"ISODate"}
+// reminder_notice_log: solo agregado
+{"reminder_id":"id","on":"AAAA-MM-DD","type":"first|second|final|overdue|manual|review","recipients":3,"ok":true,"error":"código","at":"ISODate"}
+// reminder_holidays: _id = la fecha ISO        reminder_instruments: {abbr, name, legacy_id, active}
+// reminder_teams: {slug, name, active}
+// reminder_indicators: {legacy_id, instrument_id, team_slugs, name, active,
+//                       mdvs:[{id:"hex", seed_key, text, active}]}   (los MdV llevan un `id` propio y estable)
+// reminder_directory: {email (minúsculas), name, kind: persona|grupo, created_at}
+// reminder_groups: {name, name_key, emails, created_by, created_at}
+// reminder_templates: {kind: aviso|rechazo, name, name_key, subject, blocks:[{type, value}], active, default, created_by, created_at, updated_at}
+```
+
+**Garantías en la base, no en el código.** `reminder_deliveries` tiene un índice único sobre
+`(reminder_id, mdv_id)` y otro **único parcial sobre `mdv_id` con filtro `holds: true`**: un MdV está en un solo
+recordatorio activo. `holds` es `true` mientras la entrega está `pending`, `under_review` o `rejected`; aprobar o
+cancelar lo quita (el MdV queda libre) y reabrir lo vuelve a poner, así que reabrir falla con `mdv_taken` si otro
+recordatorio ya lo tomó. Una entrega cambia de estado solo si sigue en el estado de origen (el filtro del `update`
+lleva `status`), de modo que dos marcas simultáneas no pasan las dos. `reminders.last_notice_on` se reserva con
+una actualización condicional antes de enviar y se devuelve si el envío falla (un correo por recordatorio y día).
+`reminder_templates` tiene un índice único parcial por `kind` con `default: true` (una predeterminada por tipo).
+No hay transacciones: la creación compensa a mano. `reminder_deliveries` **sustituye** la idea de una colección de
+reservas de MdV. El texto del indicador y de los MdV se **copia** al crear el recordatorio (R24). Reglas:
+`backend/app/reminders/REGLAS.md`.
+
 ### 9.10 ✅ Migración del admin sembrado
 
 Hoy el único usuario es `{username, hashed_password, full_name, role}` (§6) y no tiene correo.

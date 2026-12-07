@@ -196,7 +196,7 @@ backend/app/
 ```
 
 Dirección de imports (ADR-013): `auth → users → {units, platforms, establishments, audit}` y
-`counterparts → users`, sin ciclos (un test lo verifica desde F4: `test_BE45_*`). Dos controllers componen servicios de dos módulos para
+`counterparts → users` y `reminders → users` (R45: correos de quienes revisan, vía `users_service.emails_with_role`), sin ciclos (un test lo verifica desde F4: `test_BE45_*`). Dos controllers componen servicios de dos módulos para
 evitar los ciclos `users ↔ units` y `users ↔ auth`. `mail` es infraestructura, al nivel de
 `database/`: los módulos de dominio no saben qué transporte de correo se usa.
 
@@ -212,6 +212,7 @@ por eso `run_bootstrap` vive en `main.py` (un test lo verifica).
 frontend/src/
 ├── lib/api.js, access.js, format.js, units.js   # cliente API único, permisos, fechas UTC, árbol de unidades
 ├── components/RequireAccess.jsx                 # guard de rol (compone con ProtectedRoute, que no se toca)
+├── lib/redirect.js                              # `safeRedirect`: destino de vuelta tras el login (`?from=`), solo rutas internas
 ├── components/AppLayout.jsx                     # sidebar colapsable (localStorage `sidebar-collapsed`), barra con el logo del SLEP y franja de colores
 ├── components/users/                            # UsersPage, UsersFilters, UsersTable, PermissionsCell,
 │                                                #   UserRowActions, UserForm, AccessDialog, BulkBar, …
@@ -232,6 +233,12 @@ exista `POST /api/users/bulk` (✅ ya existe en el backend desde F4; 🧭 la vis
 Tema: `--primary`/`--ring` pasan a `200 98% 36%` y se agregan los tokens semánticos `--success` y
 `--warning` (con su variante oscura) en `index.css` y `tailwind.config.js`. Los colores crudos del
 resto de la app no se tocan (D21).
+
+✅ **Volver al enlace tras iniciar sesión** (2026-12): `ProtectedRoute` guarda la ruta pedida con `useLocation` en
+`/login?from=…`; `/login` (`LoginRoute` en `App.jsx`) lleva a ese destino en cuanto hay sesión, tanto con contraseña como
+con Google, y solo sin destino va a `/dashboard`. `lib/redirect.js` (`safeRedirect`) descarta cualquier destino que no
+sea una ruta interna (`//host`, `https:`, `\`, el propio login). Es lo que hace que el botón «Entregar» del correo de
+recordatorios abra la entrega aunque la persona tenga que ingresar antes (`test_FE35_*`).
 
 ✅ **`/definir-contrasena`** (F4b, 2026-10-23): pantalla pública `components/SetPassword.jsx`, registrada en `App.jsx`
 **fuera de `ProtectedRoute`**. Lee el token del fragmento de la URL y lo quita de la barra de direcciones y del

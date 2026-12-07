@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { BarChart3, Building2, LogOut, User, Users, ChevronLeft, Library, ShieldCheck } from 'lucide-react';
+import { BarChart3, Bell, Building2, LogOut, User, Users, ChevronLeft, Library, ShieldCheck } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { isIamAdmin } from '@/lib/access';
+import { hasAccess, isIamAdmin } from '@/lib/access';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 
 const STORAGE_KEY = 'sidebar-collapsed';
@@ -49,8 +49,8 @@ function RailTip({ collapsed, label, children }) {
 }
 
 /** Navegación móvil: barra fija abajo, al alcance del pulgar. Reemplaza al sidebar bajo `lg`. */
-function BottomNav({ pathname, admin }) {
-  const tab = (active) => `flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-bold transition-colors ${
+function BottomNav({ pathname, admin, reminders }) {
+  const tab = (active) => `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-bold transition-colors ${
     active ? 'bg-white/10 text-white' : 'text-slate-300'
   }`;
   return (
@@ -65,6 +65,11 @@ function BottomNav({ pathname, admin }) {
       <NavLink to="/portal" className={({ isActive }) => tab(isActive)}>
         <Library size={20} aria-hidden="true" />Portal
       </NavLink>
+      {reminders && (
+        <NavLink to="/recordatorios" aria-label="Recordatorios" className={({ isActive }) => tab(isActive)}>
+          <Bell size={20} aria-hidden="true" /><span className="max-w-full truncate px-1">Recordatorios</span>
+        </NavLink>
+      )}
       {admin && (
         <NavLink to="/configuracion/usuarios" className={({ isActive }) => tab(isActive)}>
           <Users size={20} aria-hidden="true" />Usuarios
@@ -205,6 +210,15 @@ export default function AppLayout({ currentUser, onLogout }) {
                 </NavLink>
               </RailTip>
 
+              {hasAccess(currentUser, 'recordatorios') && (
+                <RailTip collapsed={collapsed} label="Recordatorios">
+                  <NavLink to="/recordatorios" className={navClass()} aria-label="Recordatorios">
+                    <span className={SLOT}><Bell size={18} /></span>
+                    <span className={`whitespace-nowrap ${fade}`} aria-hidden={collapsed}>Recordatorios</span>
+                  </NavLink>
+                </RailTip>
+              )}
+
               {isIamAdmin(currentUser) && (
                 <>
                   {/* Encabezado de sección: el texto se desvanece y aparece una línea en su lugar */}
@@ -284,7 +298,7 @@ export default function AppLayout({ currentUser, onLogout }) {
           </main>
         </div>
 
-        {!isDesktop && <BottomNav pathname={pathname} admin={isIamAdmin(currentUser)} />}
+        {!isDesktop && <BottomNav pathname={pathname} admin={isIamAdmin(currentUser)} reminders={hasAccess(currentUser, 'recordatorios')} />}
 
       </div>
     </TooltipProvider>

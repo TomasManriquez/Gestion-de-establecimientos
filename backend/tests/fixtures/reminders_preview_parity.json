@@ -1,0 +1,44 @@
+{
+  "_doc": "Casos compartidos: el render del backend (test_BE76) y la vista previa del frontend (test_FE30) deben producir el mismo asunto y los mismos bloques de texto, medios y comentario.",
+  "cases": [
+    {
+      "name": "todas las variables, 4 días hábiles, con comentario",
+      "template": {"subject": "{instrumento} - {indicador}", "blocks": [
+        {"type": "texto", "value": "Plazo: {vencimiento} ({plazo}). Faltan {dias_habiles} d."},
+        {"type": "medios"}, {"type": "nota"}]},
+      "reminder": {"instrument": "CDC", "indicator_name": "Inducción oportuna", "due_on": "2026-12-18", "days_left": 4},
+      "items": ["Informe de avance", "Informe final"], "note": "  Falta la firma.  ",
+      "expected": {"subject": "CDC - Inducción oportuna", "blocks": [
+        "Plazo: 18 de diciembre de 2026 (quedan 4 días hábiles). Faltan 4 d.", "- Informe de avance\n- Informe final", "Falta la firma."]}
+    },
+    {
+      "name": "queda 1 día hábil y el comentario vacío omite la nota",
+      "template": {"subject": "Aviso   {instrumento}", "blocks": [
+        {"type": "texto", "value": "{plazo}"}, {"type": "nota"}, {"type": "medios"}]},
+      "reminder": {"instrument": "PMG", "indicator_name": "X", "due_on": "2026-01-05", "days_left": 1},
+      "items": ["Medio uno"], "note": "   ",
+      "expected": {"subject": "Aviso PMG", "blocks": ["queda 1 día hábil", "- Medio uno"]}
+    },
+    {
+      "name": "vence hoy",
+      "template": {"subject": "{plazo}", "blocks": [{"type": "texto", "value": "{plazo}"}]},
+      "reminder": {"instrument": "CDC", "indicator_name": "X", "due_on": "2026-03-09", "days_left": 0},
+      "items": [], "note": "",
+      "expected": {"subject": "vence hoy", "blocks": ["vence hoy"]}
+    },
+    {
+      "name": "vencido hace 1 y hace 3 días",
+      "template": {"subject": "{dias_habiles}", "blocks": [{"type": "texto", "value": "{plazo}"}, {"type": "texto", "value": "{desconocida} se queda"}]},
+      "reminder": {"instrument": "CDC", "indicator_name": "X", "due_on": "2026-11-02", "days_left": -1},
+      "items": [], "note": "",
+      "expected": {"subject": "-1", "blocks": ["venció hace 1 día hábil", "{desconocida} se queda"]}
+    },
+    {
+      "name": "vencido hace 3 días",
+      "template": {"subject": "S", "blocks": [{"type": "texto", "value": "{plazo}"}]},
+      "reminder": {"instrument": "CDC", "indicator_name": "X", "due_on": "2026-11-02", "days_left": -3},
+      "items": [], "note": "",
+      "expected": {"subject": "S", "blocks": ["venció hace 3 días hábiles"]}
+    }
+  ]
+}

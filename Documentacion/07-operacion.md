@@ -208,7 +208,8 @@ python -m pytest -k "INT02" -v                         # por patrón
 `test_BE<NN>` = backend unitario, `test_INT<NN>` = integración con `TestClient` (BE09 a BE50 e INT03 a INT08 son de la feature de usuarios; F4 aporta BE42 a BE50), `test_FM01` = el doble de MongoDB.
 `conftest.py` reemplaza `mail_service.send` en **todos** los tests por un buzón falso (`mailbox`), así que
 ninguna prueba envía correo; `mailbox.fail_with` simula un fallo y `mailbox.last_token()` extrae el token del
-último enlace.
+último enlace. Cada mensaje guarda `to` y `cc` tal como los recibió `send`, que acepta una lista en `to` y un `cc`
+opcional (ADR-022).
 
 > 🔸 **BRECHA (tests de sesión intermitentes en WSL2):** se observó que ~1 de cada 30 corridas de la suite
 > falla un test de sesión (`BE12`, `BE32` o un test de `BE46` que usa un token recién emitido). Se
@@ -298,6 +299,68 @@ Requiere que `MONGODB_URL` apunte a la base correcta y que la base esté poblada
 > establecimientos con `location` en el JSON provengan de esta corrida. Para confirmarlo, correr
 > el script y contrastar su resumen final con
 > `db.establishments.countDocuments({location: {$exists: true}})`.
+
+### 4.2.1 Catálogo, directorio y plantillas de recordatorios (ADR-022)
+
+```bash
+docker compose exec backend python scripts/load_reminders_data.py            # solo cuenta lo que falta
+docker compose exec backend python scripts/load_reminders_data.py --apply    # carga lo que falta
+```
+
+Carga desde `backend/seed/reminders/` (`catalog_seed.json` y `directory_seed.csv`, información institucional
+versionada): 7 instrumentos, 10 equipos, 107 indicadores con 190 MdV, 314 correos del directorio (9 alias de
+grupo), 9 feriados de 2026, las dos plantillas predeterminadas (aviso y rechazo) y la plataforma `recordatorios`
+(`PLATFORMS_SEED` solo siembra con la colección vacía, así que no llega sola a una base existente). Es
+**idempotente** e inserta solo lo que falta, por clave natural: no pisa nombres, activaciones ni plantillas
+editadas a mano. Para feriados de otro año, agregarlos a `catalog_seed.json` y volver a correrlo. Hacer un
+respaldo antes (`scripts/backup-mongo.sh`) y haber arrancado la app una vez antes de `--apply` para que existan
+los índices únicos. La plataforma se concede a cada persona desde Usuarios.
+
+**Prueba de concurrencia contra un MongoDB real** (se salta sin uno; `tests/test_BE72_*`):
+
+```bash
+docker run -d --rm --ulimit nofile=65536:65536 --name reminders-test-mongo -p 27099:27017 mongo:7.0
+REMINDERS_REAL_MONGO_URL=mongodb://localhost:27099 python -m pytest tests/test_BE72_reminders_real_mongo.py
+docker stop reminders-test-mongo
+```
+
+### 4.2.2 Aviso diario de recordatorios y prueba del correo (ADR-022, S4)
+
+El aviso lo dispara **el cron del host** (no hay scheduler dentro del proceso: con dos workers correría dos veces):
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T backend python scripts/run_reminders_job.py
+```
+
+Imprime un resumen JSON (`date`, `business_day`, `considered`, `sent`, `skipped`, `failed`) y sale con `1` si algún
+recordatorio falló. Es **idempotente**: cada recordatorio reserva su correo del día antes de enviar, así que correrlo
+dos veces el mismo día no duplica nada, y un envío fallido devuelve la reserva y el siguiente intento lo reenvía. El
+propio job decide si hoy es día hábil (calendario y feriados de `reminder_holidays`, fecha de `America/Santiago`),
+así que es seguro correrlo todos los días. Crontab del host, a las 08:30 de lunes a viernes (sábados, domingos y
+feriados el job no envía nada y devuelve `business_day: false`):
+
+```
+CRON_TZ=America/Santiago
+30 8 * * 1-5  cd /ruta/al/repo && docker compose -f docker-compose.prod.yml exec -T backend python scripts/run_reminders_job.py >> /var/log/reminders-job.log 2>&1
+```
+
+El cron usa la hora del **servidor**: si éste está en UTC, sin `CRON_TZ` las `08:30` serían las 05:30 en Chile
+(compruébalo con `date`). El job calcula el día con la hora de Santiago, pero no sabe a qué hora lo despertaron.
+
+El correo sale por `mail_service` (`MAIL_MODE`, ADR-012 y ADR-017) y su enlace usa `PUBLIC_BASE_URL`. Para ver cómo
+llega **antes del primer aviso real**, sin tocar la base: `python scripts/send_test_notice.py persona@slepllanquihue.cl`
+(`--rechazo` para el de rechazo); el asunto lleva `[PRUEBA]`. Si un envío falla, `reminder_notice_log` guarda el
+código (`mail_timeout`, `mail_auth_failed`…) y, en un rechazo, el editor lo reintenta desde el panel. ⚠️ **NO
+VERIFICADO**: cuántos destinatarios admite un mismo mensaje por SMTP o Gmail y cómo se comporta con los alias del
+dominio; el tope propio es de 50 por recordatorio (`MAX_RECIPIENTS`). Se comprueba con un envío real.
+
+**Dónde ver los envíos (R46).** Cada correo (aviso, envío manual, rechazo, aviso a revisores) queda en
+`reminder_notice_log` y como línea `reminder notice … ok=…` en el log de la aplicación (`docker logs`; nivel
+`warning` si falló). El administrador los ve también en el seguimiento, al abrir un recordatorio («Envíos»), o con
+`GET /api/v1/reminders/{id}/notices`. La ejecución diaria queda en `/var/log/reminders-job.log`.
+
+**Verificado con un envío real** (2026-12-04): `send_test_notice.py` con `MAIL_MODE=smtp` y la casilla remitente
+dedicada llegó a la bandeja. Con `MAIL_MODE=console` solo escribe en el log y no envía nada.
 
 ### 4.3 Planilla origen
 

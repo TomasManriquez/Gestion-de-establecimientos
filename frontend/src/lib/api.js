@@ -118,3 +118,33 @@ export const grantsApi = {
   create: (body) => axios.post(`/api/v1/access/grants`, body).then(data),
   revoke: (id) => axios.delete(`/api/v1/access/grants/${id}`).then(() => undefined),
 };
+
+/**
+ * Recordatorios de medios de verificación (ADR-022). Las rutas del panel piden rol en `recordatorios`; `mine`, el
+ * detalle y `mark` piden solo sesión (la regla es ser destinatario). Los errores de negocio traen `detail.code`.
+ */
+export const remindersApi = {
+  context: () => axios.get('/api/v1/reminders/context').then(data),
+  list: (params, signal) => axios.get('/api/v1/reminders', { params, signal }).then(data),
+  mine: () => axios.get('/api/v1/reminders/mine').then(data),
+  get: (id) => axios.get(`/api/v1/reminders/${id}`).then(data),
+  mark: (id, deliveryIds, deliveredBy) => axios.post(`/api/v1/reminders/${id}/mark`,
+    { delivery_ids: deliveryIds, ...(deliveredBy ? { delivered_by: deliveredBy } : {}) }).then(data),
+  catalog: () => axios.get('/api/v1/reminders/catalog/summary').then(data),
+  indicators: (teams) => axios.get('/api/v1/reminders/catalog/indicators', { params: { teams }, paramsSerializer: { indexes: null } }).then(data),
+  directory: (q, signal) => axios.get('/api/v1/reminders/directory', { params: { q }, signal }).then(data),
+  groups: () => axios.get('/api/v1/reminders/groups').then(data),
+  createGroup: (name, emails) => axios.post('/api/v1/reminders/groups', { name, emails }).then(data),
+  holidays: () => axios.get('/api/v1/reminders/holidays').then(data),
+  create: (body) => axios.post('/api/v1/reminders', body).then(data),
+  templates: (kind) => axios.get('/api/v1/reminders/templates', { params: { kind } }).then(data),
+  createTemplate: (body) => axios.post('/api/v1/reminders/templates', body).then(data),
+  updateTemplate: (id, body) => axios.put(`/api/v1/reminders/templates/${id}`, body).then(data),
+  reject: (id, deliveryIds, observation, templateId) => axios.post(`/api/v1/reminders/${id}/reject`,
+    { delivery_ids: deliveryIds, observation, template_id: templateId || null }).then(data),
+  approve: (id, deliveryIds) => axios.post(`/api/v1/reminders/${id}/approve`, { delivery_ids: deliveryIds }).then(data),
+  reopen: (id, deliveryIds) => axios.post(`/api/v1/reminders/${id}/reopen`, { delivery_ids: deliveryIds }).then(data),
+  notices: (id) => axios.get(`/api/v1/reminders/${id}/notices`).then(data),
+  sendNow: (id) => axios.post(`/api/v1/reminders/${id}/send-now`).then(data),
+  cancel: (id) => axios.post(`/api/v1/reminders/${id}/cancel`).then(data),
+};

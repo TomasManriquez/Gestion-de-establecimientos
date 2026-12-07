@@ -1,9 +1,10 @@
 """
 mail_service.py — envío de correo (ADR-012). Infraestructura, no dominio.
 
-Un único método público, `send(to, subject, html, text)`. No hay endpoint que lo exponga: lo
-invoca el código de dominio (alta, reenvío y restablecimiento) con el correo tomado del
-documento del usuario, para que la casilla del SLEP no sea un relay abierto.
+Un único método público, `send(to, subject, html, text, cc=None)`. No hay endpoint que lo exponga: lo
+invoca el código de dominio con el correo tomado del documento del usuario (alta, reenvío y
+restablecimiento) o de un recordatorio ya guardado (ADR-022), para que la casilla del SLEP no sea
+un relay abierto. `to` es una dirección o una lista; `cc`, una lista opcional.
 
 Tres modos (`MAIL_MODE`):
   - `smtp`    : SMTP con contraseña de aplicación (ADR-017), el de producción. `smtplib` de la
@@ -19,11 +20,12 @@ Nunca llevan el cuerpo de la respuesta del servidor ni credenciales.
 import asyncio
 import base64
 import logging
+import re
 import smtplib
 import ssl
 import time
 from email.message import EmailMessage
-from typing import Optional
+from typing import Iterable, List, Optional, Union
 
 import httpx
 
@@ -39,6 +41,9 @@ SMTP_TIMEOUT_SECONDS = 20.0
 SMTP_IMPLICIT_TLS_PORT = 465
 TOKEN_SKEW_SECONDS = 60
 
+# Una sola dirección: sin nombre visible ni separadores, para que un valor no pueda colar más destinatarios.
+_ADDRESS_RE = re.compile(r'^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$')
+
 
 class MailError(Exception):
     """Fallo de envío. `code` es estable y apto para mostrarse al admin; el mensaje, no."""
@@ -46,6 +51,19 @@ class MailError(Exception):
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
+
+
+def _addresses(value: Union[str, Iterable[str], None]) -> List[str]:
+    """Direcciones válidas, sin repetir (sin distinguir mayúsculas) y en el orden recibido."""
+    items = [value] if isinstance(value, str) else list(value or [])
+    out: List[str] = []
+    for item in items:
+        if not isinstance(item, str) or "\r" in item or "\n" in item or not _ADDRESS_RE.match(item.strip()):
+            raise MailError("invalid_message")
+        address = item.strip()
+        if address.casefold() not in {a.casefold() for a in out}:
+            out.append(address)
+    return out
 
 
 class MailService:
@@ -56,22 +74,30 @@ class MailService:
         self._expires_at: float = 0.0
         self._lock = asyncio.Lock()
 
-    async def send(self, to: str, subject: str, html: str, text: str) -> None:
-        for value in (to, subject):
-            if "\r" in value or "\n" in value:
-                raise MailError("invalid_message")
+    async def send(self, to: Union[str, Iterable[str]], subject: str, html: str, text: str,
+                   cc: Optional[Iterable[str]] = None) -> None:
+        if "\r" in subject or "\n" in subject:
+            raise MailError("invalid_message")
+        recipients = _addresses(to)
+        if not recipients:
+            raise MailError("invalid_message")
+        taken = {a.casefold() for a in recipients}
+        copies = [a for a in _addresses(cc) if a.casefold() not in taken]   # quien ya va en Para no repite en CC
         if self._cfg.MAIL_MODE == "console":
-            logger.info("[MAIL console] to=%s subject=%s\n%s", to, subject, text)
+            logger.info("[MAIL console] to=%s cc=%s subject=%s\n%s", ", ".join(recipients), ", ".join(copies),
+                        subject, text)
             return
         smtp = self._cfg.MAIL_MODE == "smtp"
         message = EmailMessage()
         message["From"] = self._cfg.SMTP_SENDER_ADDRESS if smtp else self._cfg.GMAIL_SENDER_ADDRESS
-        message["To"] = to
+        message["To"] = ", ".join(recipients)
+        if copies:
+            message["Cc"] = ", ".join(copies)
         message["Subject"] = subject
         message.set_content(text)
         message.add_alternative(html, subtype="html")
         if smtp:
-            await self._send_smtp(message, to)
+            await self._send_smtp(message, len(recipients) + len(copies))
             return
         raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
         try:
@@ -85,7 +111,7 @@ class MailService:
                         continue  # el access token pudo caducar o revocarse: renovar una vez
                     break
         except httpx.TimeoutException:
-            logger.error("Gmail: tiempo de espera agotado al enviar a %s", to)
+            logger.error("Gmail: tiempo de espera agotado al enviar a %d destinatarios", len(recipients) + len(copies))
             raise MailError("mail_timeout")
         except httpx.HTTPError as exc:
             logger.error("Gmail: error de red (%s)", type(exc).__name__)
@@ -96,7 +122,7 @@ class MailService:
             logger.error("Gmail rechazó el envío: HTTP %s", response.status_code)
             raise MailError("mail_send_failed")
 
-    async def _send_smtp(self, message: EmailMessage, to: str) -> None:
+    async def _send_smtp(self, message: EmailMessage, recipient_count: int) -> None:
         try:
             await asyncio.to_thread(self._smtp_deliver, message)
         except smtplib.SMTPAuthenticationError as exc:
@@ -105,7 +131,7 @@ class MailService:
                             "y actualizar SMTP_PASSWORD, o usar MAIL_MODE=gmail (07 §9).", type(exc).__name__)
             raise MailError("mail_auth_failed")
         except TimeoutError:
-            logger.error("SMTP: tiempo de espera agotado al enviar a %s", to)
+            logger.error("SMTP: tiempo de espera agotado al enviar a %d destinatarios", recipient_count)
             raise MailError("mail_timeout")
         except (smtplib.SMTPException, ssl.SSLError, OSError) as exc:
             # Solo el tipo de la excepción: sus argumentos pueden traer la respuesta del servidor.
@@ -125,7 +151,9 @@ class MailService:
             if not implicit_tls:
                 session.starttls(context=context)
             session.login(cfg.SMTP_USERNAME, cfg.SMTP_PASSWORD)
-            session.send_message(message)
+            refused = session.send_message(message)
+            if refused:      # `send_message` solo lanza si TODOS los destinatarios fallan; los demás quedan aquí
+                logger.warning("SMTP: el servidor rechazó %d de los destinatarios", len(refused))
 
     async def _token(self, client: httpx.AsyncClient, force: bool = False) -> str:
         async with self._lock:

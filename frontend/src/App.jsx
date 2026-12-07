@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
+import { safeRedirect } from '@/lib/redirect';
 import axios from 'axios';
 
 import Login from './components/Login';
@@ -15,6 +16,11 @@ import SetPassword from './components/SetPassword';
 import UsersPage from './components/users/UsersPage';
 import AccessGrantsPage from './components/access/AccessGrantsPage';
 import PortalPage from './components/portal/PortalPage';
+import NewReminderPage from '@/components/reminders/NewReminderPage';
+import RejectPage from '@/components/reminders/RejectPage';
+import TemplatesPage from '@/components/reminders/TemplatesPage';
+import DeliveryPage from '@/components/reminders/DeliveryPage';
+import RemindersPage from './components/reminders/RemindersPage';
 import { Toaster } from '@/components/ui/sonner';
 
 /**
@@ -23,6 +29,18 @@ import { Toaster } from '@/components/ui/sonner';
  * La navegación entre vistas la maneja React Router — ya no hay estado de navegación
  * en memoria ni hacks de recarga basados en temporizadores.
  */
+/**
+ * /login: sin sesión muestra el ingreso; con sesión vuelve al destino pedido (`?from=`, el enlace que se abrió
+ * antes de ingresar) y solo si no hay uno va al inicio. Así, al iniciar sesión el estado se actualiza en App y esta
+ * ruta lleva al enlace original aunque la navegación del login se haya adelantado a la verificación de la sesión.
+ */
+function LoginRoute({ isAuthenticated, onLoginSuccess }) {
+  const [params] = useSearchParams();
+  return isAuthenticated
+    ? <Navigate to={safeRedirect(params.get('from'))} replace />
+    : <Login onLoginSuccess={onLoginSuccess} />;
+}
+
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth]       = useState(true);
@@ -73,11 +91,7 @@ export default function App() {
       {/* Ruta pública */}
       <Route
         path="/login"
-        element={
-          isAuthenticated
-            ? <Navigate to="/dashboard" replace />
-            : <Login onLoginSuccess={handleLoginSuccess} />
-        }
+        element={<LoginRoute isAuthenticated={isAuthenticated} onLoginSuccess={handleLoginSuccess} />}
       />
 
       {/* Pública: a ella llega el enlace del correo de invitación o de restablecimiento (el token va en el fragmento) */}
@@ -115,6 +129,32 @@ export default function App() {
           <Route element={<RequireAccess currentUser={currentUser} platform="datos" capability="read" />}>
             <Route path="/portal" element={<PortalPage currentUser={currentUser} />} />
           </Route>
+
+          {/* Recordatorios (ADR-022): plataforma restringida, solo con un rol concedido desde Usuarios. Ser destinatario
+              no la requiere: el enlace del correo lleva a la pantalla de entrega, que decide por el correo. */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" roles={['admin', 'editor', 'viewer']}
+            message="Tu cuenta no tiene acceso al seguimiento de recordatorios. Si lo necesitas, solicítalo a un administrador." />}>
+            <Route path="/recordatorios" element={<RemindersPage currentUser={currentUser} />} />
+          </Route>
+          {/* Nuevo recordatorio: del editor (capacidad `write`); el servidor la vuelve a exigir. */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" capability="write"
+            message="Tu cuenta no puede crear recordatorios. Si lo necesitas, solicítalo a un administrador." />}>
+            <Route path="/recordatorios/nuevo" element={<NewReminderPage />} />
+          </Route>
+          {/* Rechazar es del editor: exige la capacidad `write` en la plataforma (el servidor la vuelve a exigir). */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" capability="write"
+            message="Tu cuenta no puede rechazar entregas. Si lo necesitas, solicítalo a un administrador." />}>
+            <Route path="/recordatorios/:id/rechazar" element={<RejectPage />} />
+          </Route>
+
+          {/* Plantillas de correo: solo el administrador de la plataforma (el servidor exige `manage_templates`). */}
+          <Route element={<RequireAccess currentUser={currentUser} platform="recordatorios" roles={['admin']}
+            message="Solo un administrador de recordatorios puede gestionar las plantillas." />}>
+            <Route path="/recordatorios/plantillas" element={<TemplatesPage />} />
+          </Route>
+
+          {/* Pantalla del enlace del correo: sin rol en la plataforma; el servidor decide por el correo (R03/R04). */}
+          <Route path="/recordatorios/:id" element={<DeliveryPage />} />
 
           {/* Editar exige la capacidad `write` en `datos`; el backend la vuelve a exigir en cada PUT. */}
           <Route element={<RequireAccess currentUser={currentUser} platform="datos" capability="write"

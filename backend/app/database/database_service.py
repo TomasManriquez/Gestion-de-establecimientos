@@ -98,6 +98,29 @@ class DatabaseService:
         await self.db.portal_topics.create_index([("parent_id", 1)], background=True)
         await self.db.portal_resources.create_index([("topic_id", 1)], background=True)
 
+        # reminders (propiedad de `reminders`, ADR-022). Las garantías de concurrencia viven en estos índices:
+        #  - una entrega por (recordatorio, MdV) y UN SOLO recordatorio activo por MdV: el índice único parcial
+        #    sobre `mdv_id` solo cuenta las entregas con `holds: true` (abiertas o en revisión);
+        #  - una plantilla predeterminada por tipo y un nombre por tipo.
+        await self.db.reminders.create_index([("cancelled_at", 1), ("due_on", 1)], background=True)
+        await self.db.reminders.create_index("created_by", background=True)
+        await self.db.reminder_deliveries.create_index([("reminder_id", 1), ("mdv_id", 1)], unique=True, background=True)
+        await self.db.reminder_deliveries.create_index("mdv_id", unique=True, background=True,
+                                                       partialFilterExpression={"holds": True})
+        await self.db.reminder_notice_log.create_index([("reminder_id", 1), ("at", -1)], background=True)
+        await self.db.reminder_instruments.create_index("abbr", unique=True, background=True)
+        await self.db.reminder_teams.create_index("slug", unique=True, background=True)
+        await self.db.reminder_indicators.create_index("legacy_id", unique=True, background=True,
+                                                       partialFilterExpression={"legacy_id": {"$exists": True}})
+        await self.db.reminder_indicators.create_index("team_slugs", background=True)      # multikey
+        await self.db.reminder_indicators.create_index("mdvs.id", background=True)         # multikey
+        await self.db.reminder_directory.create_index("email", unique=True, background=True)
+        await self.db.reminder_directory.create_index("kind", background=True)
+        await self.db.reminder_groups.create_index("name_key", unique=True, background=True)
+        await self.db.reminder_templates.create_index([("kind", 1), ("name_key", 1)], unique=True, background=True)
+        await self.db.reminder_templates.create_index("kind", unique=True, background=True,
+                                                      partialFilterExpression={"default": True})
+
         # audit_log (solo de agregado): la consulta habitual es "lo más reciente" y por objeto/actor/lote
         await self.db.audit_log.create_index([("at", -1)], background=True)
         await self.db.audit_log.create_index([("target_type", 1), ("target_id", 1), ("at", -1)], background=True)

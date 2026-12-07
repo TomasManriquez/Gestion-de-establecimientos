@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 
 /**
@@ -10,6 +10,7 @@ import { RefreshCw } from 'lucide-react';
  * - isAuthenticated=true → renderiza el <Outlet /> (la ruta hija).
  */
 export default function ProtectedRoute({ isAuthenticated, checkingAuth }) {
+  const location = useLocation();
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center gap-3">
@@ -21,7 +22,7 @@ export default function ProtectedRoute({ isAuthenticated, checkingAuth }) {
 
   if (!isAuthenticated) {
     // Guardar la ruta de destino original para redirigir tras login
-    const from = window.location.pathname + window.location.search;
+    const from = location.pathname + location.search;
     const loginUrl = from && from !== '/'
       ? `/login?from=${encodeURIComponent(from)}`
       : '/login';

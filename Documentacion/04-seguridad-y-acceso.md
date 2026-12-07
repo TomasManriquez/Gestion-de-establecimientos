@@ -408,6 +408,27 @@ en todas las rutas de datos, aunque el usuario esté autenticado.
 > lectura fuera errónea, `include_sensitive` queda solo para `admin` y la protección contra la
 > sobrescritura de secretos redactados (9.7) deja de ser inalcanzable solo por diseño.
 
+### 9.3.1 Plataforma `recordatorios` (ADR-022): restringida y concedida desde Usuarios
+
+No hay concesión por defecto: el alta automática da `datos/viewer` (ADR-015) y nada aquí, así que ni el dominio ni
+`is_slep_staff` abren el módulo. Un `iam/admin` la otorga desde Usuarios, igual que cualquier plataforma. **Ser
+destinatario no requiere concesión**: esas rutas piden solo sesión y la regla es el correo del recordatorio. Fuente
+única de la matriz: `reminders_rules.PERMISSIONS` (`GET /api/v1/reminders/context` la entrega a la interfaz).
+
+| Operación | sin concesión | `viewer` | `editor` | `admin` |
+|---|---|---|---|---|
+| Ver y marcar **sus** recordatorios (`/mine`, detalle, `mark`) | ✅ solo si es destinatario | ✅ si lo es | ✅ si lo es | ✅ si lo es |
+| Panel: todos los recordatorios, catálogo, feriados (lectura) | ❌ | ✅ | ✅ | ✅ |
+| Crear, editar, cancelar; aprobar, rechazar, reabrir; grupos; directorio | ❌ | ❌ | ✅ | ✅ |
+| Elegir plantilla (solo las activas) | ❌ | ❌ | ✅ | ✅ |
+| Crear y editar plantillas; renombrar y activar indicadores y MdV; feriados | ❌ | ❌ | ❌ | ✅ |
+
+Un editor que es destinatario puede aprobar lo que él mismo marcó (sin registro especial). Un recordatorio ajeno
+responde `404`, no `403`, para no revelar que existe (`test_BE73_recipient_sees_only_own_reminders_and_no_panel`).
+`recordatorios/admin` **no** es `iam/admin`. En la interfaz, el menú «Recordatorios» y la ruta `/recordatorios` exigen un
+rol en la plataforma (`RequireAccess platform="recordatorios"`, `test_FE28_*`); los botones de aprobar, reabrir, enviar
+ahora y cancelar solo se muestran con la capacidad `write`. Es comodidad: el servidor vuelve a exigir el rol en cada ruta. La pantalla del enlace del correo, `/recordatorios/:id` (`DeliveryPage`, `test_FE29_*`), **no** exige rol: pide solo sesión y el servidor decide por el correo (R03/R04); un recordatorio ajeno muestra «No encontramos este recordatorio». La pantalla de creación, `/recordatorios/nuevo` (`NewReminderPage`, `test_FE32_*`), también exige `write`; sus validaciones guían y el servidor decide (R16-R22). La pantalla de plantillas, `/recordatorios/plantillas` (`TemplatesPage`, `test_FE33_*`), exige el rol `admin` de la plataforma; avisa mientras se escribe (R25-R28) y el servidor exige `manage_templates` y decide al guardar. La pantalla de rechazo, `/recordatorios/:id/rechazar` (`RejectPage`, `test_FE30_*`), exige la capacidad `write` (editor o admin); su vista previa del correo es una aproximación en el cliente: el correo real lo arma siempre el servidor. El acceso a la plataforma se concede en Configuración › Usuarios › Accesos (el diálogo lista las plataformas de `/api/platforms`, así que `recordatorios` aparece cuando `load_reminders_data.py` la inserta). Los cambios no pasan por `audit_log` (D36); el rastro es `history`.
+
 ### 9.4 Sesión y revocación
 
 - El `sub` del JWT es `str(_id)`: estable, nunca el correo ni un username. `get_current_user`
