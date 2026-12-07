@@ -219,7 +219,8 @@ def notice_for(today: date, *, first: date, second: date, due: date, holidays: S
 def check_manual_send(*, has_open: bool, cancelled: bool) -> NoticeType:
     """R14. «Enviar ahora» se permite cualquier día y aunque ya haya salido un aviso hoy (es la excepción), pero
     cuenta como el correo del día: después, `notice_for` devuelve `None` hasta mañana. **No reemplaza al segundo
-    aviso**: si se envía entre el primero y el segundo, el segundo sale igual en su fecha. Si se envía **antes de la
+    aviso**: si se envía entre el primero y el segundo, el segundo sale igual en su fecha (salvo que se envíe ese mismo
+    día: un correo por día). Si se envía **antes de la
     primera fecha**, es el primer aviso (R44)."""
     check_reminder_not_cancelled(cancelled)
     if not has_open:

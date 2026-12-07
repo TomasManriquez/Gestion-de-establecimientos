@@ -282,6 +282,17 @@ def test_BE74_R14_send_now_between_first_and_second_does_not_replace_the_second(
     assert sent(job("2026-12-03")) == [(rem["id"], "second")]                          # el segundo sale igual en su fecha
 
 
+def test_BE74_R14_send_now_on_the_day_of_a_notice_takes_that_days_slot(env, mailbox):
+    """Un solo correo por día: si «enviar ahora» sale el mismo día que toca el segundo aviso, ese correo ES el del día
+    (mismo contenido) y el job no manda otro; el siguiente es el de la ventana final."""
+    rem = _calendar_reminder(env)
+    assert sent(job("2026-11-23")) == [(rem["id"], "first")]
+    with patch.object(reminders_controller, "_now", lambda: at("2026-12-03")):
+        env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])               # el día del segundo, antes del job
+    assert sent(job("2026-12-03")) == []                                               # no hay segundo aparte
+    assert [t for _, t in sent(job("2026-12-04"))] != ["second"]
+
+
 def test_BE74_job_sends_nothing_for_cancelled_in_review_or_not_yet_started(env, mailbox):
     cancelled = _calendar_reminder(env, mdv_ids=[env.mdvs[0]])
     env.c.post(f"{P}/{cancelled['id']}/cancel", headers=env.h["editor"])
