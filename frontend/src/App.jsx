@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
+import { safeRedirect } from '@/lib/redirect';
 import axios from 'axios';
 
 import Login from './components/Login';
@@ -28,6 +29,18 @@ import { Toaster } from '@/components/ui/sonner';
  * La navegación entre vistas la maneja React Router — ya no hay estado de navegación
  * en memoria ni hacks de recarga basados en temporizadores.
  */
+/**
+ * /login: sin sesión muestra el ingreso; con sesión vuelve al destino pedido (`?from=`, el enlace que se abrió
+ * antes de ingresar) y solo si no hay uno va al inicio. Así, al iniciar sesión el estado se actualiza en App y esta
+ * ruta lleva al enlace original aunque la navegación del login se haya adelantado a la verificación de la sesión.
+ */
+function LoginRoute({ isAuthenticated, onLoginSuccess }) {
+  const [params] = useSearchParams();
+  return isAuthenticated
+    ? <Navigate to={safeRedirect(params.get('from'))} replace />
+    : <Login onLoginSuccess={onLoginSuccess} />;
+}
+
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth]       = useState(true);
@@ -78,11 +91,7 @@ export default function App() {
       {/* Ruta pública */}
       <Route
         path="/login"
-        element={
-          isAuthenticated
-            ? <Navigate to="/dashboard" replace />
-            : <Login onLoginSuccess={handleLoginSuccess} />
-        }
+        element={<LoginRoute isAuthenticated={isAuthenticated} onLoginSuccess={handleLoginSuccess} />}
       />
 
       {/* Pública: a ella llega el enlace del correo de invitación o de restablecimiento (el token va en el fragmento) */}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { safeRedirect } from '@/lib/redirect';
 import { School, Lock, User, AlertCircle, Loader2 } from 'lucide-react';
 
 import {
@@ -50,12 +51,12 @@ export default function Login({ onLoginSuccess }) {
   const finishLoginRef                = useRef(null);
 
   // Ruta de destino post-login (guardada por ProtectedRoute en ?from=)
-  const redirectTo = searchParams.get('from') || '/dashboard';
+  const redirectTo = safeRedirect(searchParams.get('from'));
 
   // Misma salida para ambos métodos. El servidor ya dejó la sesión en una cookie HttpOnly (ADR-016):
   // aquí no se guarda ningún token; App solo vuelve a preguntar quién es el usuario.
-  const finishLogin = () => {
-    onLoginSuccess();
+  const finishLogin = async () => {
+    await onLoginSuccess();                                   // primero se sabe quién es; recién entonces se vuelve al enlace
     navigate(redirectTo, { replace: true });
   };
   finishLoginRef.current = finishLogin;
@@ -65,7 +66,7 @@ export default function Login({ onLoginSuccess }) {
     setLoading(true);
     try {
       await axios.post('/api/auth/google', { credential: response.credential });
-      finishLoginRef.current();
+      await finishLoginRef.current();
     } catch (err) {
       setError(err.response?.status === 429 ? err.response.data?.detail?.message || GOOGLE_ERROR : GOOGLE_ERROR);
     } finally {
@@ -107,7 +108,7 @@ export default function Login({ onLoginSuccess }) {
 
     try {
       await axios.post('/api/auth/login', { username, password });
-      finishLogin();
+      await finishLogin();
     } catch (err) {
       console.error(err);
       setError(
