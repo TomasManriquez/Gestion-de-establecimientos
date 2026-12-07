@@ -64,19 +64,14 @@ async def held_mdvs(mdv_ids: Iterable[str]) -> Set[str]:
 
 
 async def create_reminder(clean: CleanReminder, *, created_by: str, now: datetime) -> dict:
-    """Guarda el recordatorio y una entrega `pending` por MdV. Si otro recordatorio ocupa alguno de los MdV
-    (índice único parcial) deshace lo insertado y lanza `mdv_taken`."""
+    """Guarda el recordatorio y una entrega `pending` por MdV. El recordatorio va **primero**: si el proceso muere
+    entre los dos pasos queda un recordatorio sin entregas (no bloquea ningún MdV y se puede cancelar), nunca
+    entregas que bloquean sin dueño. Si otro recordatorio ocupa alguno de los MdV (índice único parcial) deshace lo
+    insertado y lanza `mdv_taken`."""
     reminder_id = ObjectId()
     rid = str(reminder_id)
     deliveries = [{"_id": ObjectId(), "reminder_id": rid, "mdv_id": m.id, "status": S.PENDING.value, "holds": True,
                    "observation": "", "history": [], "created_at": now, "updated_at": now} for m in clean.mdvs]
-    try:
-        await db_service.db[C_DELIVERIES].insert_many(deliveries)
-    except (DuplicateKeyError, BulkWriteError) as exc:
-        await db_service.db[C_DELIVERIES].delete_many({"reminder_id": rid})       # compensa lo que sí entró
-        if _is_duplicate(exc):
-            raise ReminderError("mdv_taken")
-        raise
     doc = {
         "_id": reminder_id, "teams": list(clean.teams), "instrument": clean.instrument, "indicator_id": clean.indicator_id,
         "indicator_name": clean.indicator_name, "mdvs": [{"id": m.id, "text": m.text} for m in clean.mdvs],
@@ -85,10 +80,14 @@ async def create_reminder(clean: CleanReminder, *, created_by: str, now: datetim
         "drive_url": clean.drive_url, "template_id": clean.template_id, "note": clean.note,
         "last_notice_on": None, "first_sent": False, "cancelled_at": None, "created_by": created_by, "created_at": now, "updated_at": now,
     }
+    await db_service.db[C_REMINDERS].insert_one(doc)
     try:
-        await db_service.db[C_REMINDERS].insert_one(doc)
-    except Exception:
-        await db_service.db[C_DELIVERIES].delete_many({"reminder_id": rid})
+        await db_service.db[C_DELIVERIES].insert_many(deliveries)
+    except Exception as exc:
+        await db_service.db[C_DELIVERIES].delete_many({"reminder_id": rid})       # compensa lo que sí entró
+        await db_service.db[C_REMINDERS].delete_one({"_id": reminder_id})
+        if isinstance(exc, (DuplicateKeyError, BulkWriteError)) and _is_duplicate(exc):
+            raise ReminderError("mdv_taken")
         raise
     return doc
 
@@ -391,7 +390,9 @@ async def update(reminder_id: str, body: dict, *, by: str, now: datetime) -> dic
                 raise ReminderError("mdv_not_removable", mdv_id)                  # alguien la marcó mientras tanto
     if fields or added or body.get("mdv_ids") is not None:
         fields["updated_at"] = stamp
-        await db_service.db[C_REMINDERS].update_one({"_id": oid}, {"$set": fields})
+        res = await db_service.db[C_REMINDERS].update_one({"_id": oid, "cancelled_at": None}, {"$set": fields})
+        if res.matched_count == 0:
+            raise ReminderError("reminder_cancelled")                              # lo cancelaron mientras se editaba
     if "to" in fields:
         await _remember_emails(fields["to"] + fields["cc"], stamp)
     return {"reminder": await get_reminder(str(oid), now), "warnings": [{"code": c, "email": e} for c, e in warnings]}
@@ -411,8 +412,16 @@ async def _attach_mdv(rid: str, mdv_id: str, by: str, now: datetime, doc: dict, 
                                   "holds": True, "observation": "", "history": [], "created_at": now, "updated_at": now})
     except DuplicateKeyError:
         raise ReminderError("mdv_taken", mdv_id)
+    # Se cancela con el mismo filtro que `cancel`: si lo cancelaron mientras editábamos, la entrega recién agregada
+    # se deshace aquí y no queda bloqueando el MdV de un recordatorio cancelado.
+    change = {"$set": {"updated_at": now}}
     if not any(m["id"] == mdv_id for m in doc.get("mdvs", [])):
-        await db_service.db[C_REMINDERS].update_one({"_id": doc["_id"]}, {"$push": {"mdvs": {"id": mdv_id, "text": texts[mdv_id]}}})
+        change["$push"] = {"mdvs": {"id": mdv_id, "text": texts[mdv_id]}}
+    res = await db_service.db[C_REMINDERS].update_one({"_id": doc["_id"], "cancelled_at": None}, change)
+    if res.matched_count == 0:
+        await col.update_one({"reminder_id": rid, "mdv_id": mdv_id, "status": "pending"},
+                             {"$set": {"status": "cancelled", "updated_at": now}, "$unset": {"holds": ""}})
+        raise ReminderError("reminder_cancelled")
 
 
 async def cancel(reminder_id: str, *, by: str, now: datetime) -> dict:
@@ -510,6 +519,9 @@ async def reject(reminder_id: str, delivery_ids: List[str], *, observation: str,
     if template_id:
         check_template_choice(await _template_ref(template_id), "rechazo")          # antes de cambiar nada
     result = await review(reminder_id, delivery_ids, "reject", by=by, now=now, observation=observation)
+    if template_id and result["done"]:                    # el reintento usa la misma plantilla que se eligió al rechazar
+        ids = [o for o in (_oid(d) for d in result["done"]) if o is not None]
+        await db_service.db[C_DELIVERIES].update_many({"_id": {"$in": ids}}, {"$set": {"rejection_template_id": template_id}})
     return {**result, "notice": await notify_rejections(reminder_id, now, template_id)}
 
 
@@ -817,10 +829,17 @@ async def send_notice(reminder_id: str, kind: NoticeType, now: datetime) -> dict
         await release_notice(reminder_id, today, previous)
         await log_notice(reminder_id, on=today, kind=kind, recipients=0, ok=False, now=_stamp(now), error=code)
         raise ReminderError("mail_failed", code)
+    except Exception:
+        # Cualquier otro error (dato viejo sin campo, fallo de Mongo...): la reserva no puede quedar puesta sin
+        # haber enviado nada. Se devuelve, se anota y se relanza para que el llamador lo vea.
+        logger.exception("reminder notice unexpected error reminder=%s type=%s", reminder_id, kind.value)
+        await release_notice(reminder_id, today, previous)
+        await log_notice(reminder_id, on=today, kind=kind, recipients=0, ok=False, now=_stamp(now), error="unexpected_error")
+        raise
+    await log_notice(reminder_id, on=today, kind=kind, recipients=count, ok=True, now=_stamp(now))   # el correo ya salió: primero el rastro
     if kind == NoticeType.MANUAL and today < date.fromisoformat(doc["first_on"]):
         # R44: enviar antes de la primera fecha ES el primer aviso; el job no lo repite ese día.
         await db_service.db[C_REMINDERS].update_one({"_id": oid}, {"$set": {"first_sent": True}})
-    await log_notice(reminder_id, on=today, kind=kind, recipients=count, ok=True, now=_stamp(now))
     return {"sent": True, "type": kind.value, "recipients": count}
 
 
@@ -843,21 +862,35 @@ async def notify_rejections(reminder_id: str, now: datetime, template_id: Option
     if not pending:
         return {"sent": 0, "failed": []}
     texts = {m["id"]: m["text"] for m in doc.get("mdvs", [])}
-    groups: Dict[str, List[dict]] = {}
-    for d in pending:
-        groups.setdefault(d.get("observation", ""), []).append(d)
-    tpl, hol, today = await _load_template(template_id, "rechazo"), await holidays_set(), today_in_santiago(now)
+    groups: Dict[Tuple[str, Optional[str]], List[dict]] = {}
+    for d in pending:                                     # un correo por observación y plantilla distintas
+        groups.setdefault((d.get("observation", ""), template_id or d.get("rejection_template_id")), []).append(d)
+    hol, today = await holidays_set(), today_in_santiago(now)
     sent, failed = 0, []
-    for observation, ds in groups.items():
-        items = [RenderItem(texts.get(d["mdv_id"], ""), S.REJECTED, "") for d in ds]           # la observación va en el bloque `nota`
+    for (observation, tid), ds in groups.items():
+        # Se reservan antes de enviar (con una marca propia): dos clics o dos pestañas no mandan el correo dos veces.
+        token = str(ObjectId())
+        await db_service.db[C_DELIVERIES].update_many(
+            {"_id": {"$in": [d["_id"] for d in ds]}, "status": S.REJECTED.value, "notified": {"$ne": True}},
+            {"$set": {"notified": True, "notify_token": token}})
+        mine = [d async for d in db_service.db[C_DELIVERIES].find({"reminder_id": reminder_id, "notify_token": token})]
+        if not mine:
+            continue                                      # otro proceso ya los tomó
+        items = [RenderItem(texts.get(d["mdv_id"], ""), S.REJECTED, "") for d in mine]        # la observación va en el bloque `nota`
+        ids = [d["_id"] for d in mine]
         try:
-            count = await _send(doc, tpl, items, observation, now, hol)
-        except (MailError, ReminderError) as exc:
-            failed.append({"code": exc.code, "delivery_ids": [str(d["_id"]) for d in ds]})
+            count = await _send(doc, await _load_template(tid, "rechazo"), items, observation, now, hol)
+        except Exception as exc:
+            await db_service.db[C_DELIVERIES].update_many(
+                {"_id": {"$in": ids}, "notify_token": token}, {"$set": {"notified": False}, "$unset": {"notify_token": ""}})
+            code = exc.code if isinstance(exc, (MailError, ReminderError)) else "unexpected_error"
             await log_notice(reminder_id, on=today, kind=NoticeType.MANUAL, recipients=0, ok=False, now=_stamp(now),
-                             error=f"rejection:{exc.code}")
+                             error=f"rejection:{code}")
+            if not isinstance(exc, (MailError, ReminderError)):
+                logger.exception("reminder rejection notice unexpected error reminder=%s", reminder_id)
+            failed.append({"code": code, "delivery_ids": [str(i) for i in ids]})
             continue
-        await db_service.db[C_DELIVERIES].update_many({"_id": {"$in": [d["_id"] for d in ds]}}, {"$set": {"notified": True}})
+        await db_service.db[C_DELIVERIES].update_many({"_id": {"$in": ids}}, {"$unset": {"notify_token": ""}})
         await log_notice(reminder_id, on=today, kind=NoticeType.MANUAL, recipients=count, ok=True, now=_stamp(now), error="rejection")
         sent += 1
     return {"sent": sent, "failed": failed}
@@ -874,17 +907,25 @@ async def run_daily(now: datetime) -> dict:
     for doc in docs:
         rid = str(doc["_id"])
         summary["considered"] += 1
-        open_exists = await db_service.db[C_DELIVERIES].find_one({"reminder_id": rid, "status": {"$in": ["pending", "rejected"]}}) is not None
-        last = doc.get("last_notice_on")
-        kind = notice_for(today, first=date.fromisoformat(doc["first_on"]), second=date.fromisoformat(doc["second_on"]),
-                          due=date.fromisoformat(doc["due_on"]), holidays=hol, last_notice_on=date.fromisoformat(last) if last else None,
-                          has_open=open_exists, cancelled=False, first_sent=bool(doc.get("first_sent")))
-        if kind is None:
-            continue
         try:
-            res = await send_notice(rid, kind, now)
-        except ReminderError as exc:
-            summary["failed"].append({"reminder_id": rid, "code": exc.code, "detail": exc.detail})
-            continue
-        (summary["sent"] if res["sent"] else summary["skipped"]).append({"reminder_id": rid, "type": kind.value})
+            await _daily_one(doc, rid, today, hol, now, summary)
+        except Exception as exc:                                    # un registro raro no frena a los demás
+            logger.exception("reminder daily job failed reminder=%s", rid)
+            summary["failed"].append({"reminder_id": rid, "code": "unexpected_error", "detail": type(exc).__name__})
     return summary
+
+
+async def _daily_one(doc: dict, rid: str, today: date, hol: Set[date], now: datetime, summary: dict) -> None:
+    open_exists = await db_service.db[C_DELIVERIES].find_one({"reminder_id": rid, "status": {"$in": ["pending", "rejected"]}}) is not None
+    last = doc.get("last_notice_on")
+    kind = notice_for(today, first=date.fromisoformat(doc["first_on"]), second=date.fromisoformat(doc["second_on"]),
+                      due=date.fromisoformat(doc["due_on"]), holidays=hol, last_notice_on=date.fromisoformat(last) if last else None,
+                      has_open=open_exists, cancelled=False, first_sent=bool(doc.get("first_sent")))
+    if kind is None:
+        return
+    try:
+        res = await send_notice(rid, kind, now)
+    except ReminderError as exc:
+        summary["failed"].append({"reminder_id": rid, "code": exc.code, "detail": exc.detail})
+        return
+    (summary["sent"] if res["sent"] else summary["skipped"]).append({"reminder_id": rid, "type": kind.value})
