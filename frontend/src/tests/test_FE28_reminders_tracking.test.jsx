@@ -155,7 +155,7 @@ describe('FE28: página de seguimiento', () => {
     expect(panel).not.toHaveAttribute('inert');
     expect(within(panel).getByText('Informe 1')).toBeInTheDocument();
     expect(within(panel).getAllByText('Pendiente').length).toBe(2);
-    expect(within(panel).getByText('3 destinatarios · último correo 10 nov')).toBeInTheDocument();
+    expect(within(panel).getByText('Último correo 10 nov')).toBeInTheDocument();
     expect(within(panel).getByRole('link', { name: /Carpeta de Drive/ })).toHaveAttribute('rel', 'noopener noreferrer');
     await user.click(btn);
     expect(btn).toHaveAttribute('aria-expanded', 'false');

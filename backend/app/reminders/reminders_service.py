@@ -31,7 +31,7 @@ from app.reminders.reminders_rules import (
     HOLDING_STATUSES, RECIPIENT, REVIEWER, CleanReminder, IndicatorView, MdvView, ReminderDraft,
     ReminderError, TemplateRef, business_days_left, resolve_deliverer, can, can_mark, check_dates, check_drive_url, check_note,
     check_reminder_not_cancelled, check_template_choice, check_transition, derive_status, normalize_recipients,
-    is_business_day, notice_for, plan_mdv_changes, today_in_santiago, validate_new_reminder, validate_observation,
+    final_window, is_business_day, notice_for, plan_mdv_changes, today_in_santiago, validate_new_reminder, validate_observation,
 )
 from app.reminders.reminders_templates import (
     Block, RenderContext, RenderItem, TemplateData, render, render_review_notice, validate_template)
@@ -227,7 +227,21 @@ async def _remember_emails(emails: Iterable[str], now: datetime) -> None:
                 pass
 
 
-def _view(doc: dict, deliveries: List[dict], teams: Dict[str, str], holidays: Set[date], today: date) -> dict:
+def _sent_summary(doc: dict, log: List[dict]) -> dict:
+    """Qué avisos del calendario ya salieron (solo envíos correctos de la bitácora): la fecha del primero y del
+    segundo, y cuántos finales y vencidos. Un «enviar ahora» anterior a la primera fecha cuenta como el primero (R44).
+    Los correos de rechazo y a revisores no son avisos del calendario."""
+    ok = [r for r in log if r.get("ok") and not str(r.get("error", "")).startswith("rejection")]
+    first = next((r["on"] for r in sorted(ok, key=lambda r: r["on"]) if r["type"] == "first"), None)
+    if first is None and doc.get("first_sent"):
+        first = next((r["on"] for r in sorted(ok, key=lambda r: r["on"]) if r["type"] == "manual" and r["on"] < doc["first_on"]), None)
+    second = next((r["on"] for r in sorted(ok, key=lambda r: r["on"]) if r["type"] in ("second",)), None)
+    count = lambda t: sum(1 for r in ok if r["type"] == t)
+    return {"first": first, "second": second, "final": count("final"), "overdue": count("overdue")}
+
+
+def _view(doc: dict, deliveries: List[dict], teams: Dict[str, str], holidays: Set[date], today: date,
+          log: Optional[List[dict]] = None) -> dict:
     """Recordatorio como lo ve la API: con las entregas, el plazo en días hábiles y el estado derivado."""
     by_mdv = {d["mdv_id"]: d for d in deliveries}
     items = []
@@ -250,6 +264,7 @@ def _view(doc: dict, deliveries: List[dict], teams: Dict[str, str], holidays: Se
             "status": derive_status(statuses, cancelled=cancelled, days_left=left).value, "drive_url": doc["drive_url"],
             "template_id": doc["template_id"], "note": doc["note"], "last_notice_on": doc.get("last_notice_on"),
             "notice_today": doc.get("last_notice_on") == today.isoformat(),
+            "final_from": final_window(due, holidays)[0].isoformat(), "sent": _sent_summary(doc, log or []),
             "cancelled": cancelled, "created_by": doc["created_by"], "created_at": doc["created_at"]}
 
 
@@ -261,7 +276,10 @@ async def _views(docs: List[dict], now: datetime) -> List[dict]:
     grouped: Dict[str, List[dict]] = {}
     async for d in db_service.db[C_DELIVERIES].find({"reminder_id": {"$in": ids}}):
         grouped.setdefault(d["reminder_id"], []).append(d)
-    return [_view(d, grouped.get(str(d["_id"]), []), teams, hol, today) for d in docs]
+    logs: Dict[str, List[dict]] = {}
+    async for r in db_service.db[C_NOTICE_LOG].find({"reminder_id": {"$in": ids}, "ok": True}):
+        logs.setdefault(r["reminder_id"], []).append(r)
+    return [_view(d, grouped.get(str(d["_id"]), []), teams, hol, today, logs.get(str(d["_id"]))) for d in docs]
 
 
 async def list_reminders(now: datetime, *, status: Optional[str] = None, team: Optional[str] = None,

@@ -350,3 +350,20 @@ def test_BE74_new_routes_need_editor_or_admin(env, method, path, roles):
         r = env.c.request(method, path, headers=env.h[who])
         assert (r.status_code not in (401, 403)) == (role in roles)
     assert env.c.request(method, path).status_code == 401
+
+
+def test_BE74_the_reminder_view_tells_which_calendar_notices_already_went_out(env, mailbox):
+    rem = _calendar_reminder(env)                                                         # primero 23/11, segundo 3/12, límite 18/12
+    get = lambda: env.c.get(f"{P}/{rem['id']}", headers=env.h["editor"]).json()
+    assert get()["sent"] == {"first": None, "second": None, "final": 0, "overdue": 0}
+    assert get()["final_from"] == "2026-12-14"                                            # 5 días hábiles hasta el 18 (el 8/12 es feriado)
+    job("2026-11-23")
+    job("2026-12-03")
+    job("2026-12-14")
+    assert get()["sent"] == {"first": "2026-11-23", "second": "2026-12-03", "final": 1, "overdue": 0}
+
+
+def test_BE74_a_send_now_before_the_first_date_shows_as_the_first_notice_in_the_view(env, mailbox):
+    rem = _calendar_reminder(env)
+    env.c.post(f"{P}/{rem['id']}/send-now", headers=env.h["editor"])                      # 20/11, antes del primero
+    assert env.c.get(f"{P}/{rem['id']}", headers=env.h["editor"]).json()["sent"]["first"] == "2026-11-20"

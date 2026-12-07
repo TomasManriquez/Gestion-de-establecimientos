@@ -3,15 +3,11 @@ import { Link } from 'react-router-dom';
 import { Calendar, Check, ChevronDown, Clock, ExternalLink, FileText, ListChecks, RotateCcw, Send, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ITEM_STATES, REMINDER_STATES, countItems, deliveredLabel, dueText, formatDueDate, liveItems } from '@/lib/reminders';
+import { ITEM_STATES, REMINDER_STATES, countItems, deliveredLabel, dueText, formatDueDate, liveItems, shortDate } from '@/lib/reminders';
 import { ItemSegments, countsLabel } from './Bars';
 import NoticeLog from './NoticeLog';
+import ReminderSchedule from './ReminderSchedule';
 
-const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const shortDate = (iso) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
-  return m ? `${Number(m[3])} ${SHORT_MONTHS[Number(m[2]) - 1]}` : null;
-};
 
 function Item({ item, reminderId, first, canReview, busy, onApprove, onReopen }) {
   const state = ITEM_STATES[item.status] ?? ITEM_STATES.pending;
@@ -67,7 +63,6 @@ export default function ReminderRow({ reminder, open, onToggle, canManage, canAu
   const cancelled = reminder.status === 'cancelled';
   const ids = { button: `reminder-${reminder.id}-button`, panel: `reminder-${reminder.id}-panel` };
   const last = shortDate(reminder.last_notice_on);
-  const recipients = reminder.to.length + reminder.cc.length;
   const teams = reminder.teams.map((t) => t.name).join(', ');
   const DueIcon = alert ? Clock : Calendar;
 
@@ -106,6 +101,7 @@ export default function ReminderRow({ reminder, open, onToggle, canManage, canAu
         className={cn('grid transition-[grid-template-rows,opacity] duration-500 ease-out motion-reduce:transition-none',
           open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
         <div className="min-h-0 overflow-hidden">
+          {!cancelled && <ReminderSchedule reminder={reminder} />}
           <div className="mx-6 mb-2 mt-1.5 rounded-xl bg-[#eef5fb] px-5 py-1.5">
             <ul>
               {items.map((item, i) => (
@@ -117,7 +113,7 @@ export default function ReminderRow({ reminder, open, onToggle, canManage, canAu
           {canAudit && open && <NoticeLog reminderId={reminder.id} refreshKey={`${reminder.last_notice_on}|${busy}`} />}
           <div className="mx-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2">
             <p className="min-w-0 break-words text-[13px] text-slep-muted">
-              {recipients} {recipients === 1 ? 'destinatario' : 'destinatarios'} · {last ? `último correo ${last}` : 'sin correos enviados'}
+              {last ? `Último correo ${last}` : 'Sin correos enviados'}
             </p>
             <div className="flex flex-wrap items-center">
               <Button asChild variant="ghost" size="sm" className="min-h-11 text-slep-blue hover:text-slep-blue">

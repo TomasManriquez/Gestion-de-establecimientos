@@ -46,6 +46,40 @@ export function formatDueDate(iso) {
   return `${Number(m[3])} de ${MONTHS[Number(m[2]) - 1]}`;
 }
 
+const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** "2026-12-18" → "18 dic" (o null si no es una fecha). */
+export function shortDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
+  return m ? `${Number(m[3])} ${SHORT_MONTHS[Number(m[2]) - 1]}` : null;
+}
+
+/** Hoy en Chile (AAAA-MM-DD): el calendario de avisos es de `America/Santiago`, no del navegador. */
+export const todayInSantiago = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(now);
+
+/**
+ * Calendario de avisos de un recordatorio como cuatro pasos para dibujar: primer aviso, segundo, finales y
+ * vencimiento. `state`: `sent` (salió), `today` (toca hoy o la ventana está en curso), `missed` (ya pasó sin
+ * salir) o `upcoming`. Lo que salió viene del servidor (`reminder.sent`); la fecha de hoy se pasa de afuera.
+ */
+export function scheduleSteps(reminder, today) {
+  const sent = reminder.sent ?? {};
+  const finalFrom = reminder.final_from ?? reminder.due_on;
+  const done = (on, ok) => (ok ? 'sent' : on < today ? 'missed' : on === today ? 'today' : 'upcoming');
+  const finalState = today > reminder.due_on ? (sent.final > 0 ? 'sent' : 'missed') : today >= finalFrom ? 'today' : 'upcoming';
+  return [
+    { key: 'first', label: '1.er aviso', date: shortDate(reminder.first_on), state: done(reminder.first_on, Boolean(sent.first)),
+      detail: sent.first ? `Enviado ${shortDate(sent.first)}` : null },
+    { key: 'second', label: '2.º aviso', date: shortDate(reminder.second_on), state: done(reminder.second_on, Boolean(sent.second)),
+      detail: sent.second ? `Enviado ${shortDate(sent.second)}` : null },
+    { key: 'final', label: 'Finales', date: finalFrom === reminder.due_on ? shortDate(finalFrom) : `${shortDate(finalFrom)} – ${shortDate(reminder.due_on)}`,
+      state: finalState, detail: sent.final > 0 ? `${sent.final} ${sent.final === 1 ? 'enviado' : 'enviados'}` : null },
+    { key: 'due', label: 'Vence', date: shortDate(reminder.due_on),
+      state: today > reminder.due_on ? 'missed' : today === reminder.due_on ? 'today' : 'upcoming',
+      detail: sent.overdue > 0 ? `${sent.overdue} ${sent.overdue === 1 ? 'aviso vencido' : 'avisos vencidos'}` : null },
+  ];
+}
+
 /** Plazo en días hábiles: «Vence hoy», «Vence en 4 d. hábiles», «Venció hace 2 d. hábiles». */
 export function dueText(daysLeft) {
   if (daysLeft === 0) return 'Vence hoy';
